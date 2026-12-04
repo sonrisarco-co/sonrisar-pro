@@ -5,14 +5,6 @@
 
 {% block content %}
 
-<form id="cobro-agrupado-agenda" method="post"
-      action="{% url 'cobros_agrupado_desde_agenda' fecha.day fecha.month fecha.year %}"
-      class="mb-3">
-    {% csrf_token %}
-    <button type="submit" class="btn btn-outline-primary" disabled>Cobrar citas seleccionadas</button>
-    <span class="ms-2" aria-live="polite">Seleccioná al menos dos citas.</span>
-</form>
-
 <div class="agenda-day-fullbleed">
 
     <div class="agenda-day-sticky-navigation" id="agendaDayStickyNavigation">
@@ -46,6 +38,19 @@
             <h3 class="agenda-day-current-date">
                 Agenda del {{ fecha|date:"d/m/Y" }}
             </h3>
+
+            <form id="cobro-agrupado-agenda" method="post"
+                  action="{% url 'cobros_agrupado_desde_agenda' fecha.day fecha.month fecha.year %}"
+                  class="agenda-day-group-payment">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-primary"
+                        aria-describedby="agenda-group-payment-status" disabled>
+                    Cobrar citas seleccionadas<span data-selection-count></span>
+                </button>
+                <span id="agenda-group-payment-status" class="visually-hidden" aria-live="polite">
+                    Seleccioná al menos dos citas.
+                </span>
+            </form>
 
             <a href="{% url 'agenda_day' day=fecha_siguiente.day month=fecha_siguiente.month year=fecha_siguiente.year %}"
                class="btn btn-outline-secondary btn-sm agenda-day-arrow-button agenda-day-next-button"
@@ -892,7 +897,8 @@
 
 .agenda-day-navigation-row {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: 1fr auto auto 1fr;
+    justify-content: center;
     align-items: center;
     gap: 10px;
 }
@@ -918,6 +924,39 @@
 
 .agenda-day-next-button {
     justify-self: end;
+}
+
+.agenda-day-group-payment {
+    margin: 0;
+}
+
+@media (max-width: 767.98px) {
+    .agenda-day-navigation-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "date payment"
+            "previous next";
+        gap: 6px;
+    }
+
+    .agenda-day-current-date {
+        grid-area: date;
+        font-size: 1rem;
+        text-align: left;
+    }
+
+    .agenda-day-group-payment {
+        grid-area: payment;
+    }
+
+    .agenda-day-navigation-left {
+        grid-area: previous;
+        flex-wrap: wrap;
+    }
+
+    .agenda-day-next-button {
+        grid-area: next;
+    }
 }
 
 .agenda-day-fullbleed {
@@ -1703,9 +1742,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const form = document.getElementById('cobro-agrupado-agenda');
         const button = form.querySelector('button');
         const summary = form.querySelector('[aria-live]');
+        const selectionCount = form.querySelector('[data-selection-count]');
         const update = () => {
             const count = document.querySelectorAll('input[form="cobro-agrupado-agenda"]:checked').length;
             button.disabled = count < 2;
+            selectionCount.textContent = count ? ` (${count})` : '';
             summary.textContent = count ? `Citas seleccionadas: ${count}` : 'Seleccioná al menos dos citas.';
         };
         document.addEventListener('change', (event) => {
