@@ -76,6 +76,12 @@ urlpatterns = [
         name="agenda_day"
     ),
 
+    path(
+        "agenda/dia/<int:day>/<int:month>/<int:year>/cobro-agrupado/",
+        views.cobros_agrupado_desde_agenda,
+        name="cobros_agrupado_desde_agenda",
+    ),
+
     path("agenda/calendario/", views.agenda_mensual_calendario, name="agenda_calendar"),
 
     path(

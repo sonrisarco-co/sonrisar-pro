@@ -1,9 +1,17 @@
 {% extends "core/base.html" %}
-{% load core_extras static birthday_tags %}
+{% load core_extras static birthday_tags l10n %}
 
 {% block title %}Agenda del día | Sonrisar Pro{% endblock %}
 
 {% block content %}
+
+<form id="cobro-agrupado-agenda" method="post"
+      action="{% url 'cobros_agrupado_desde_agenda' fecha.day fecha.month fecha.year %}"
+      class="mb-3">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-primary" disabled>Cobrar citas seleccionadas</button>
+    <span class="ms-2" aria-live="polite">Seleccioná al menos dos citas.</span>
+</form>
 
 <div class="agenda-day-fullbleed">
 
@@ -404,6 +412,13 @@
                                                    class="btn btn-sm btn-outline-primary js-cobrar-cita-agenda">
                                                     Cobrar
                                                 </a>
+                                                {% if cita.debe > 0 %}
+                                                    <label class="btn btn-sm btn-outline-secondary">
+                                                        <input type="checkbox" name="cita" form="cobro-agrupado-agenda"
+                                                               value="{{ cita.id }}:{{ cita.debe|unlocalize }}">
+                                                        Agrupar
+                                                    </label>
+                                                {% endif %}
                                             {% endif %}
 
                                             <button type="button"
@@ -674,6 +689,13 @@
                                                    class="btn btn-sm btn-outline-primary js-cobrar-cita-agenda">
                                                     Cobrar
                                                 </a>
+                                                {% if cita.debe > 0 %}
+                                                    <label class="btn btn-sm btn-outline-secondary">
+                                                        <input type="checkbox" name="cita" form="cobro-agrupado-agenda"
+                                                               value="{{ cita.id }}:{{ cita.debe|unlocalize }}">
+                                                        Agrupar
+                                                    </label>
+                                                {% endif %}
                                             {% endif %}
 
                                             <button type="button"
@@ -1676,6 +1698,22 @@ document.addEventListener("DOMContentLoaded", () => {
 })();
 </script>
 
+<script>
+    (() => {
+        const form = document.getElementById('cobro-agrupado-agenda');
+        const button = form.querySelector('button');
+        const summary = form.querySelector('[aria-live]');
+        const update = () => {
+            const count = document.querySelectorAll('input[form="cobro-agrupado-agenda"]:checked').length;
+            button.disabled = count < 2;
+            summary.textContent = count ? `Citas seleccionadas: ${count}` : 'Seleccioná al menos dos citas.';
+        };
+        document.addEventListener('change', (event) => {
+            if (event.target.form === form) update();
+        });
+        update();
+    })();
+</script>
 <script src="{% static 'core/js/agenda_live.js' %}?v=2"></script>
 
 {% endblock %}

@@ -4032,6 +4032,60 @@ def _absolute_url(request, path_or_url):
     return request.build_absolute_uri(path_or_url)
 
 
+@login_required
+@require_POST
+def cobros_agrupado_desde_agenda(request, day, month, year):
+    fecha = date(year, month, day)
+    agenda_url = reverse("agenda_day", args=[day, month, year])
+    seleccion = {}
+    try:
+        for valor in request.POST.getlist("cita"):
+            cita_id, importe = valor.split(":", 1)
+            monto = Decimal(importe)
+            if not monto.is_finite() or monto <= 0:
+                raise ValueError
+            seleccion[int(cita_id)] = monto
+    except (ValueError, InvalidOperation):
+        messages.error(request, "Revisá los importes de las citas seleccionadas.")
+        return redirect(agenda_url)
+
+    if not 2 <= len(seleccion) <= 30:
+        messages.error(request, "Seleccioná entre 2 y 30 citas para agrupar.")
+        return redirect(agenda_url)
+
+    citas = (
+        Appointment.objects.select_related("paciente")
+        .filter(pk__in=seleccion, fecha=fecha)
+        .exclude(estado__in=["cancelado", "no_asistio", "sin_respuesta"])
+        .order_by("hora", "pk")
+    )
+    datos = []
+    for cita in citas:
+        monto = seleccion[cita.pk]
+        if monto > (cita.monto_total or 0):
+            break
+        datos.append({
+            "id": cita.pk,
+            "patient_id": cita.paciente_id,
+            "paciente": f"{cita.paciente.apellido}, {cita.paciente.nombre}".strip(", "),
+            "concepto": cita.motivo or "Servicio odontológico",
+            "monto": str(monto),
+            "maximo": str(cita.monto_total),
+        })
+    if len(datos) != len(seleccion):
+        messages.error(request, "Alguna cita cambió. Revisá la agenda y volvé a seleccionarlas.")
+        return redirect(agenda_url)
+
+    base = "http://127.0.0.1:8001" if settings.DEBUG else getattr(
+        settings, "SONRISAR_COBROS_BASE_URL", "https://sonrisar-cobros-1.onrender.com"
+    ).rstrip("/")
+    params = urlencode({
+        "citas": json.dumps(datos),
+        "next": request.build_absolute_uri(agenda_url),
+    })
+    return redirect(f"{base}/pagos/agrupado/?{params}")
+
+
 def cobros_nuevo_desde_cita(request, appointment_id):
     cita = get_object_or_404(
         Appointment.objects.select_related("paciente"),
