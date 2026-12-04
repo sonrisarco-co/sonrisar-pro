@@ -39,24 +39,27 @@
                 Agenda del {{ fecha|date:"d/m/Y" }}
             </h3>
 
-            <form id="cobro-agrupado-agenda" method="post"
-                  action="{% url 'cobros_agrupado_desde_agenda' fecha.day fecha.month fecha.year %}"
-                  class="agenda-day-group-payment">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-outline-primary"
-                        aria-describedby="agenda-group-payment-status" disabled>
-                    Cobrar citas seleccionadas<span data-selection-count></span>
-                </button>
-                <span id="agenda-group-payment-status" class="visually-hidden" aria-live="polite">
-                    Seleccioná al menos dos citas.
-                </span>
-            </form>
+            <div class="agenda-day-navigation-right">
+                <form id="cobro-agrupado-agenda" method="post"
+                      action="{% url 'cobros_agrupado_desde_agenda' fecha.day fecha.month fecha.year %}"
+                      class="agenda-day-group-payment">
+                    {% csrf_token %}
+                    <button type="submit" class="agenda-day-group-payment-button"
+                            aria-describedby="agenda-group-payment-status" disabled>
+                        <span>Cobrar citas seleccionadas</span>
+                        <span class="agenda-day-selection-count" data-selection-count aria-hidden="true" hidden></span>
+                    </button>
+                    <span id="agenda-group-payment-status" class="visually-hidden" aria-live="polite">
+                        Seleccioná al menos dos citas.
+                    </span>
+                </form>
 
-            <a href="{% url 'agenda_day' day=fecha_siguiente.day month=fecha_siguiente.month year=fecha_siguiente.year %}"
-               class="btn btn-outline-secondary btn-sm agenda-day-arrow-button agenda-day-next-button"
-               title="Día siguiente">
-                Siguiente ›
-            </a>
+                <a href="{% url 'agenda_day' day=fecha_siguiente.day month=fecha_siguiente.month year=fecha_siguiente.year %}"
+                   class="btn btn-outline-secondary btn-sm agenda-day-arrow-button agenda-day-next-button"
+                   title="Día siguiente">
+                    Siguiente ›
+                </a>
+            </div>
         </div>
         <div id="agendaLiveStatus" class="d-flex align-items-center justify-content-end gap-2 px-2 py-1 small"
              data-url="{% url 'agenda_updates' %}" data-revision="{{ agenda_live_revision }}"
@@ -897,7 +900,7 @@
 
 .agenda-day-navigation-row {
     display: grid;
-    grid-template-columns: 1fr auto auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     justify-content: center;
     align-items: center;
     gap: 10px;
@@ -926,11 +929,68 @@
     justify-self: end;
 }
 
+.agenda-day-navigation-right {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+}
+
 .agenda-day-group-payment {
     margin: 0;
 }
 
-@media (max-width: 767.98px) {
+.agenda-day-group-payment-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: #087a75;
+    color: white;
+    font-size: 0.84rem;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.agenda-day-group-payment-button:hover:not(:disabled) {
+    background: #06645f;
+}
+
+.agenda-day-group-payment-button:focus-visible {
+    outline: 2px solid #087a75;
+    outline-offset: 3px;
+}
+
+.agenda-day-group-payment-button:disabled {
+    border-color: #cfe5e3;
+    background: #eef6f5;
+    color: #406966;
+    cursor: default;
+}
+
+.agenda-day-selection-count:not([hidden]) {
+    display: grid;
+    place-items: center;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #fff;
+    color: #086762;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 849.98px) {
+    .agenda-day-navigation-right {
+        display: contents;
+    }
+
     .agenda-day-navigation-row {
         grid-template-columns: minmax(0, 1fr) auto;
         grid-template-areas:
@@ -1746,7 +1806,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const update = () => {
             const count = document.querySelectorAll('input[form="cobro-agrupado-agenda"]:checked').length;
             button.disabled = count < 2;
-            selectionCount.textContent = count ? ` (${count})` : '';
+            selectionCount.textContent = count;
+            selectionCount.hidden = count === 0;
             summary.textContent = count ? `Citas seleccionadas: ${count}` : 'Seleccioná al menos dos citas.';
         };
         document.addEventListener('change', (event) => {
