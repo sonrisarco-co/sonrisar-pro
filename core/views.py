@@ -3473,6 +3473,11 @@ def _obtener_contexto_financiero_citas(citas_dia, fecha):
                 "tiene_pago_cita": tiene_pago_cita,
                 "tipo_pago": pago_info.get("tipo_pago", "pagado"),
                 "ultimo_pago_id": ultimo_pago_id,
+                "tiene_cobro_agrupado": any(
+                    pago.get("es_agrupado") and pago.get("patient_id") == patient_id
+                    and _decimal_seguro(pago.get("monto", 0)) > 0
+                    for pago in pagos_cita
+                ),
                 "deuda_cita": deuda_acumulada,
                 "saldo_usado": saldo_usado,
                 "saldo_generado": saldo_generado,
@@ -3624,6 +3629,30 @@ def _filtro_odontologo(request):
     return {"odontologos": opciones, "odontologo_seleccionado": seleccionado}
 
 
+def _sincronizar_asistencia_cobros_agrupados(citas, contextos_financieros):
+    estados_pendientes = ("pendiente", "confirmado", "En espera")
+    pendientes = {
+        cita.pk: cita
+        for cita in citas
+        if cita.estado in estados_pendientes
+        and contextos_financieros.get(cita.pk, {}).get("tiene_cobro_agrupado")
+        and contextos_financieros[cita.pk]["pago_cita"] > 0
+    }
+    if not pendientes:
+        return
+
+    with transaction.atomic():
+        citas_por_actualizar = (
+            Appointment.objects.select_for_update()
+            .filter(pk__in=pendientes, estado__in=estados_pendientes)
+            .order_by("pk")
+        )
+        for cita in citas_por_actualizar:
+            cita.estado = "asistio"
+            cita.save(update_fields=["estado"])
+            pendientes[cita.pk].estado = cita.estado
+
+
 def agenda_day(request, day, month, year):
     import calendar
     from activity.live import agenda_revision
@@ -3677,6 +3706,8 @@ def agenda_day(request, day, month, year):
         citas,
         fecha
     )
+
+    _sincronizar_asistencia_cobros_agrupados(citas, contextos_financieros)
 
     # Deuda de presupuestos aceptados SIN duplicar pagos de Sonrisar Cobros.
     #

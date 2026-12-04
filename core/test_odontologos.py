@@ -83,3 +83,32 @@ class OdontologosAgendaTests(TestCase):
         html = render_to_string("core/patient_appointments.html", {
             "paciente": self.paciente, "citas": [self.cita], "request": request})
         self.assertIn("Rodrigo", html)
+
+    def test_agenda_sincroniza_las_citas_de_un_cobro_agrupado(self):
+        citas = [
+            Appointment.objects.create(
+                paciente=self.paciente, fecha=self.fecha, hora=time(11, i * 15),
+                estado=estado, monto_total=900,
+            )
+            for i, estado in enumerate(("confirmado", "asistio", "confirmado", "pendiente"))
+        ]
+        pagos = {
+            cita.pk: {
+                "total_pagado": "900",
+                "pagos": [{
+                    "id": cita.pk, "monto": "900", "patient_id": cita.paciente_id,
+                    "es_agrupado": True,
+                }],
+            }
+            for cita in citas
+        }
+        with patch("core.views.render"), \
+             patch("core.views._obtener_pagos_cobros_citas_bulk", return_value=pagos), \
+             patch("core.views.obtener_resumen_cobros_pacientes_bulk", return_value={}):
+            agenda_day(RequestFactory().get("/"), 19, 10, 2026)
+
+        self.assertEqual(
+            Appointment.objects.filter(pk__in=pagos, estado="asistio").count(), 4,
+        )
+        self.cita.refresh_from_db()
+        self.assertEqual(self.cita.estado, "pendiente")
