@@ -504,6 +504,10 @@
 
             <a href="{% url 'patient_edit' paciente.id %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}"
                 class="ficha-btn ficha-btn-claro">✏️ Editar</a>
+            {% if sonrisar_manager %}
+            <a class="btn btn-outline-danger btn-sm rounded-pill px-3 align-self-center"
+               href="{% url 'patient_delete' paciente.id %}?from=detail&amp;next={{ patients_return_url|urlencode }}">Eliminar paciente</a>
+            {% endif %}
         </div>
     </section>
 

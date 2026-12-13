@@ -253,21 +253,27 @@ def patient_list(request):
     live_revision = patients_revision()
 
     # 🔍 Buscar por nombre, apellido, CI o teléfono
-    query = request.GET.get("q", "")
-
-    pacientes_queryset = Patient.objects.all().order_by("nombre")
-
-    if query:
-        pacientes_queryset = pacientes_queryset.filter(
-            Q(nombre__icontains=query) |
-            Q(apellido__icontains=query) |
-            Q(ci__icontains=query) |
-            Q(telefono__icontains=query)
-        )
-
-    # 📄 Paginación (20 por página)
-    paginator = Paginator(pacientes_queryset, 20)
+    query = " ".join(request.GET.get("q", "").replace(",", " ").split())
+    pacientes_queryset = Patient.objects.order_by("nombre", "pk")
     page_number = request.GET.get("page")
+    if query:
+        pacientes_queryset = pacientes_queryset.order_by("apellido", "nombre", "pk")
+        for term in query.split():
+            pacientes_queryset = pacientes_queryset.filter(
+                Q(nombre__icontains=term) | Q(apellido__icontains=term)
+                | Q(ci__icontains=term) | Q(telefono__icontains=term)
+            )
+
+    paginator = Paginator(pacientes_queryset, 20)
+    locate = request.GET.get("locate", "")
+    if not query and locate.isascii() and locate.isdigit() and len(locate) <= 18:
+        target = pacientes_queryset.filter(pk=int(locate)).first()
+        if target:
+            before = pacientes_queryset.filter(
+                Q(nombre__lt=target.nombre) | Q(nombre=target.nombre, pk__lt=target.pk)
+            ).count()
+            number = before // paginator.per_page + 1
+            return redirect(f"{reverse('patient_list')}?page={number}#patient-{target.pk}")
     pacientes = paginator.get_page(page_number)
 
     # 🕒 Contador de pacientes inactivos
@@ -4698,7 +4704,7 @@ def patient_delete(request, id):
 
     if request.method == "POST":
         paciente.delete()
-        return redirect("patient_list")
+        return redirect(_patients_return_url(request.GET.get("next")) or "patient_list")
 
     return render(request, "core/patient_confirm_delete.html", {
         "paciente": paciente

@@ -47,25 +47,20 @@
 
 <section class="agenda-patient-search mb-3" aria-label="Buscar pacientes">
                 <form id="agendaPatientSearch" role="search" class="agenda-patient-search-bar"
-                      data-url="{% url 'agenda_patient_search' %}"
-                      data-appointment-url="{% url 'appointment_new' %}"
-                      >
+                      method="get" action="{% url 'patient_list' %}">
                     <span aria-hidden="true">🔍</span>
-                    <input id="agendaPatientQuery" type="search"
-                           placeholder="Buscar paciente…" value="{{ query }}" aria-label="Buscar por nombre, apellido, cédula o teléfono"
-                           autocomplete="off" aria-controls="agendaPatientDropdown" aria-expanded="false">
-                    <span class="agenda-patient-scope">Todos los pacientes</span>
+                    <input id="agendaPatientQuery" name="q" type="search" autocomplete="off"
+                           placeholder="Buscar por nombre, apellido, cédula o teléfono" value="{{ query }}" aria-label="Buscar pacientes">
+                    <button class="btn btn-sonrisar btn-sm" type="submit">Buscar</button>
                 </form>
-                <div id="agendaPatientDropdown" class="agenda-patient-dropdown" hidden>
-                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                        <div id="agendaPatientStatus" class="small text-muted" role="status" aria-live="polite"></div>
-                        <button id="agendaPatientClose" type="button" class="btn btn-outline-secondary btn-sm" aria-label="Cerrar búsqueda">✕</button>
-                    </div>
-                    <div id="agendaPatientResults" class="list-group"></div>
-                    <button id="agendaPatientMore" type="button" class="btn btn-outline-primary btn-sm mt-2" hidden>Ver más resultados</button>
-                </div>
-            </section>
-
+</section>
+<div role="status" id="registryNotice"></div>
+<div id="registryResults" aria-live="polite">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2 small">
+        <strong>{{ pacientes.paginator.count }} {% if query %}coincidencia{{ pacientes.paginator.count|pluralize:"s" }}{% else %}paciente{{ pacientes.paginator.count|pluralize:"s" }}{% endif %}</strong>
+        · Página {{ pacientes.number }} de {{ pacientes.paginator.num_pages }}
+        {% if query %}<a href="{% url 'patient_list' %}" class="btn btn-outline-secondary btn-sm ms-auto">Ver todos</a>{% endif %}
+    </div>
     <div class="table-responsive">
         <table class="table table-striped table-hover w-100">
             <thead class="table-sonrisar">
@@ -81,7 +76,7 @@
             <tbody>
                 {% for p in pacientes %}
                 <tr id="patient-{{ p.id }}">
-                    <td>{{ p.nombre }}</td>
+                    <td>{{ p.nombre }}{% if query %}<br><a class="small" href="?locate={{ p.pk }}">Ubicar en la lista</a>{% endif %}</td>
                     <td>{{ p.apellido }}</td>
                     <td>{{ p.ci|formato_ci }}</td>
                     <td>{{ p.telefono }}</td>
@@ -92,10 +87,10 @@
                             <a href="{% url 'patient_detail' p.id %}?next={{ request.get_full_path|urlencode }}"
                                class="btn btn-sm btn-outline-edit">Ver</a>
 
-                            <a href="{% url 'patient_edit' p.id %}"
+                            <a href="{% url 'patient_edit' p.id %}?next={{ request.get_full_path|urlencode }}"
                                class="btn btn-sm btn-outline-edit">Editar</a>
 
-                            {% if sonrisar_manager %}<a href="{% url 'patient_delete' p.id %}"
+                            {% if sonrisar_manager %}<a href="{% url 'patient_delete' p.id %}?next={{ request.get_full_path|urlencode }}"
                                class="btn btn-sm btn-outline-delete"
                                onclick="return confirm('¿Eliminar este paciente?');">Eliminar</a>{% endif %}
 
@@ -123,7 +118,7 @@
 
             {% if pacientes.has_previous %}
                 <li class="page-item">
-                    <a class="page-link" href="?q={{ query }}&page={{ pacientes.previous_page_number }}">Anterior</a>
+                    <a class="page-link" href="?q={{ query|urlencode }}&amp;page={{ pacientes.previous_page_number }}">Anterior</a>
                 </li>
             {% else %}
                 <li class="page-item disabled">
@@ -133,7 +128,7 @@
 
             {% if pacientes.number > 3 %}
                 <li class="page-item">
-                    <a class="page-link" href="?q={{ query }}&page=1">1</a>
+                    <a class="page-link" href="?q={{ query|urlencode }}&amp;page=1">1</a>
                 </li>
 
                 <li class="page-item disabled">
@@ -150,7 +145,7 @@
                         </li>
                     {% else %}
                         <li class="page-item">
-                            <a class="page-link" href="?q={{ query }}&page={{ num }}">{{ num }}</a>
+                            <a class="page-link" href="?q={{ query|urlencode }}&amp;page={{ num }}">{{ num }}</a>
                         </li>
                     {% endif %}
 
@@ -163,7 +158,7 @@
                 </li>
 
                 <li class="page-item">
-                    <a class="page-link" href="?q={{ query }}&page={{ pacientes.paginator.num_pages }}">
+                    <a class="page-link" href="?q={{ query|urlencode }}&amp;page={{ pacientes.paginator.num_pages }}">
                         {{ pacientes.paginator.num_pages }}
                     </a>
                 </li>
@@ -171,7 +166,7 @@
 
             {% if pacientes.has_next %}
                 <li class="page-item">
-                    <a class="page-link" href="?q={{ query }}&page={{ pacientes.next_page_number }}">Siguiente</a>
+                    <a class="page-link" href="?q={{ query|urlencode }}&amp;page={{ pacientes.next_page_number }}">Siguiente</a>
                 </li>
             {% else %}
                 <li class="page-item disabled">
@@ -184,155 +179,53 @@
     {% endif %}
 
 </div>
+</div>
 
 <style>
 .agenda-patient-search { position: relative; width: 100%; z-index: 90; background: #fff; border-radius: 9px; box-shadow: 0 3px 8px #16383812; }
 .agenda-patient-search-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid #cddfdf; border-radius: 9px; background: #fff; }
 .agenda-patient-search-bar:focus-within { border-color: #20aaa7; box-shadow: 0 0 0 2px #20aaa720; }
 .agenda-patient-search-bar input { flex: 1; min-width: 0; width: 100%; border: 0; outline: none; background: transparent; font: inherit; padding: 3px 0; }
-.agenda-patient-scope { color: #607777; font-size: 12px; white-space: nowrap; }
-.agenda-patient-dropdown { position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 100; max-height: min(420px, 55vh); overflow-y: auto; padding: 12px; background: #fff; border: 1px solid #cddfdf; border-radius: 9px; box-shadow: 0 8px 24px #16383826; }
-.agenda-patient-dropdown[hidden] { display: none; }
-@media (max-width: 480px) { .agenda-patient-search-bar { gap: 6px; padding: 8px; } .agenda-patient-scope { font-size: 10px; } }
-
+#registryResults tr:target { scroll-margin-top: 38vh; outline: 2px solid #26aba5; outline-offset: -2px; }
+#registryResults tr:target td { background: #d9f6f2; --bs-table-bg: #d9f6f2; }
 </style>
 <script>
-document.addEventListener("DOMContentLoaded", () => {
-    const form = document.getElementById("agendaPatientSearch");
+(() => {
     const input = document.getElementById("agendaPatientQuery");
-    const results = document.getElementById("agendaPatientResults");
-    const status = document.getElementById("agendaPatientStatus");
-    const more = document.getElementById("agendaPatientMore");
-    const dropdown = document.getElementById("agendaPatientDropdown");
-    const section = form.closest("section");
-    function setOpen(open) {
-        dropdown.hidden = !open;
-        input.setAttribute("aria-expanded", String(open));
-    }
-    function closeSearch() {
+    const results = document.getElementById("registryResults");
+    const notice = document.getElementById("registryNotice");
+    let timer, controller;
+    function filterList(immediate) {
         clearTimeout(timer);
-        ++generation;
         if (controller) controller.abort();
-        setOpen(false);
+        const url = new URL(input.form.action);
+        if (input.value.trim()) url.searchParams.set("q", input.value.trim());
+        results.hidden = true;
+        notice.textContent = "Buscando…";
+        const request = controller = new AbortController();
+        timer = setTimeout(async () => {
+            try {
+                const response = await fetch(url, {signal: request.signal, cache: "no-store"});
+                if (!response.ok) throw Error();
+                const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+                if (request.signal.aborted) return;
+                const updated = doc.getElementById("registryResults");
+                if (!updated) throw Error();
+                results.replaceChildren(...updated.childNodes);
+                history.replaceState(history.state, "", url);
+                results.hidden = false;
+                notice.textContent = "";
+            } catch (error) {
+                if (!request.signal.aborted) notice.textContent = "No se pudo actualizar. Pulsá Buscar para reintentar.";
+            }
+        }, immediate ? 0 : 300);
     }
-    let timer, controller, page = 0, generation = 0;
-    async function search(append = false) {
-        const current = ++generation;
-        if (controller) controller.abort();
-        const query = input.value.trim();
-        if (!append) { results.replaceChildren(); page = 0; }
-        more.hidden = true;
-        setOpen(Boolean(query));
-        if (!query) {
-            status.textContent = "Incluye pacientes sin turno en este día.";
-            return;
-        }
-        controller = new AbortController();
-        status.textContent = "Buscando…";
-        try {
-            const url = new URL(form.dataset.url, window.location.origin);
-            url.search = new URLSearchParams({q: query, page: page + 1});
-            const response = await fetch(url, {signal: controller.signal});
-            if (!response.ok) throw new Error("search");
-            const data = await response.json();
-            if (current !== generation) return;
-            data.results.forEach(patient => {
-                const row = document.createElement("div");
-                row.className = "list-group-item d-flex align-items-center justify-content-between flex-wrap gap-2";
-                const label = document.createElement("span");
-                label.textContent = patient.name + (patient.ci ? " · CI: " + patient.ci : "");
-                const actions = document.createElement("div");
-                actions.className = "d-flex gap-2";
-                const detail = document.createElement("a");
-                const detailUrl = new URL(patient.detail_url, window.location.origin);
-                detailUrl.searchParams.set("next", window.location.pathname + window.location.search);
-                detail.href = detailUrl.href;
-                detail.addEventListener("click", () => {
-                    try {
-                        sessionStorage.setItem("patientsListReturn", JSON.stringify({
-                            url: window.location.pathname + window.location.search,
-                            query: input.value, pages: page, dropdownScroll: dropdown.scrollTop,
-                            x: window.scrollX, y: window.scrollY
-                        }));
-                    } catch (error) { /* El enlace conserva el día sin almacenamiento. */ }
-                });
-                detail.className = "btn btn-outline-secondary btn-sm";
-                detail.textContent = "Ver ficha del paciente";
-                actions.append(detail);
-                row.append(label, actions);
-                results.append(row);
-            });
-            page = data.page;
-            status.textContent = data.count ? `Mostrando ${results.children.length} de ${data.count} pacientes.` : "No se encontraron pacientes.";
-            more.hidden = !data.has_next;
-        } catch (error) {
-            if (error.name === "AbortError" || current !== generation) return;
-            status.textContent = "No se pudo realizar la búsqueda. Presioná Enter para reintentar.";
-            more.hidden = !append;
-        }
-    }
-    input.addEventListener("input", () => {
-        clearTimeout(timer);
-        ++generation;
-        if (controller) controller.abort();
-        results.replaceChildren();
-        more.hidden = true;
-        status.textContent = input.value.trim() ? "Buscando…" : "Incluye pacientes sin turno en este día.";
-        setOpen(Boolean(input.value.trim()));
-        timer = setTimeout(() => search(), 250);
+    input.addEventListener("input", () => filterList(false));
+    input.form.addEventListener("submit", event => {
+        event.preventDefault();
+        filterList(true);
     });
-    form.addEventListener("submit", event => { event.preventDefault(); clearTimeout(timer); search(); });
-    more.addEventListener("click", () => search(true));
-    input.addEventListener("focus", () => { if (input.value.trim()) search(); });
-    document.getElementById("agendaPatientClose").addEventListener("click", () => {
-        input.focus();
-        closeSearch();
-    });
-    document.addEventListener("pointerdown", event => {
-        if (!section.contains(event.target)) closeSearch();
-    });
-    let focusoutTimer;
-
-    section.addEventListener("focusout", event => {
-        clearTimeout(focusoutTimer);
-
-        if (section.contains(event.relatedTarget)) return;
-
-        focusoutTimer = setTimeout(() => {
-            if (!section.contains(document.activeElement)) closeSearch();
-        }, 250);
-    });
-
-    section.addEventListener("focusin", () => {
-        clearTimeout(focusoutTimer);
-    });
-    section.addEventListener("keydown", event => {
-        if (event.key === "Escape") { input.focus(); closeSearch(); }
-    });
-    results.addEventListener("click", event => {
-        if (event.target.closest("a")) closeSearch();
-    });
-    async function restorePatientSearch() {
-        let saved;
-        try {
-            saved = JSON.parse(sessionStorage.getItem("patientsListReturn"));
-            if (!saved || saved.url !== window.location.pathname + window.location.search) return;
-            sessionStorage.removeItem("patientsListReturn");
-        } catch (error) { return; }
-        input.value = saved.query || "";
-        await search();
-        while (page > 0 && page < saved.pages && !more.hidden && !dropdown.hidden) {
-            const previousPage = page;
-            await search(true);
-            if (page === previousPage) break;
-        }
-        requestAnimationFrame(() => {
-            dropdown.scrollTop = saved.dropdownScroll || 0;
-            window.scrollTo(saved.x || 0, saved.y || 0);
-        });
-    }
-    restorePatientSearch();
-});
+})();
 </script>
 <script src="{% static 'core/js/list_live.js' %}?v=2"></script>
 

@@ -21,13 +21,15 @@
             <li class="list-group-item">
                 <strong>CI:</strong> {{ paciente.ci }}
             </li>
+            <li class="list-group-item"><strong>Ficha:</strong> #{{ paciente.id }} · <strong>Teléfono:</strong> {{ paciente.telefono }}</li>
         </ul>
+        <p class="alert alert-warning">Esta acción es irreversible. Si hay dos fichas, revisá las citas, la historia clínica y los pagos antes de continuar. Eliminar esta ficha no transfiere sus datos a la otra.</p>
 
         <form method="post">
             {% csrf_token %}
 
             <div class="d-flex justify-content-between">
-                <a href="{% url 'patient_list' %}">Cancelar 
+                <a href="{% if request.GET.from == 'detail' %}{% url 'patient_detail' paciente.id %}?next={{ request.GET.next|urlencode }}{% else %}{% url 'patient_list' %}{% endif %}">Cancelar 
                     
                 </a>
 
