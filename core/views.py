@@ -2385,7 +2385,7 @@ def protesis_list(request):
     # adicional por cada paciente y prefetch_related carga las órdenes en bloque.
     todas = list(
         Prosthesis.objects
-        .select_related("paciente")
+        .select_related("paciente", "replacement")
         .prefetch_related("ordenes_laboratorio")
         .order_by("-fecha_inicio", "-id")
     )
@@ -2557,11 +2557,11 @@ def protesis_activas_informe(request):
 
 
 def protesis_new(request):
+    from .agenda_links import save_new
     if request.method == "POST":
         form = ProsthesisForm(request.POST)
 
-        if form.is_valid():
-            form.save()
+        if form.is_valid() and save_new(form, request.POST):
             return redirect("protesis_list")
     else:
         form = ProsthesisForm()
@@ -2572,6 +2572,7 @@ def protesis_new(request):
         {
             "form": form,
             "titulo": "Nueva Prótesis",
+            "new_prosthesis": True,
         }
     )
 
@@ -4180,6 +4181,11 @@ def cobros_nuevo_desde_cita(request, appointment_id):
     if next_url:
         confirmar_params["next"] = next_url
 
+    from .agenda_links import budget_step
+    choice = budget_step(request, cita, confirmar_params)
+    if choice is not None:
+        return choice
+
     confirmar_pago_url = f"{confirmar_pago_url}?{urlencode(confirmar_params)}"
 
     params = {
@@ -4215,6 +4221,8 @@ def confirmar_pago_desde_cobros(request):
     cita.save()
 
     cita.refresh_from_db()
+    from .agenda_links import link_return
+    link_return(request, cita)
 
     return redirect(next_url or reverse("agenda_pro"))
 
@@ -6399,6 +6407,7 @@ def patient_finances(request, id):
     - Usa el total pagado neto (pagos - devoluciones).
     - Muestra el historial de devoluciones sin borrar el pago original.
     """
+    from .models import Replacement
     paciente = get_object_or_404(Patient, id=id)
 
     citas_cobrables = list(
@@ -6552,6 +6561,7 @@ def patient_finances(request, id):
         "core/patient_finances.html",
         {
             "paciente": paciente,
+        "cambios_protesis": Replacement.objects.filter(destino__paciente=paciente).select_related("item", "destino").order_by("-creado"),
             "total_citas": total_citas,
             "total_pagado_cobros": resumen_cobros.get("total_pagado_sin_transferencias", total_pagado_cobros),
             "transferencias_saldo": _transferencias_paciente(paciente.id),

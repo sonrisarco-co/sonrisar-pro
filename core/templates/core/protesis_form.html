@@ -89,6 +89,11 @@
                 <div class="col-md-6">
                     <label class="form-label">Monto total</label>
                     {{ form.monto_total }}
+                    {% if new_prosthesis %}
+                    <input type="hidden" name="source_price" id="srcPrice">
+                    <select hidden class="form-select mt-2" name="source_visit" id="srcVisit" aria-label="Cita de prótesis"></select>
+                    <small id="srcHint" role="status" style="display:block;color:#146962"></small>
+                    {% endif %}
                     <div class="text-danger small">
                         {{ form.monto_total.errors }}
                     </div>
@@ -332,6 +337,74 @@
 
 <script>
     document.addEventListener("DOMContentLoaded", function () {
+        {% if new_prosthesis %}
+        const who = document.getElementById('id_paciente'), price = document.getElementById('id_monto_total');
+        const visits = document.getElementById('srcVisit'), hint = document.getElementById('srcHint');
+        const original = document.getElementById('srcPrice');
+        let previousPatient = who.value, version = 0, auto = false, manual = Boolean(price.value && Number(price.value));
+        function pending(active) {
+            visits.form.querySelectorAll('button[type=submit]').forEach(btn => btn.disabled = active);
+        }
+        function useVisit() {
+            const value = visits.selectedOptions[0]?.dataset.price || '';
+            original.value = value;
+            if (value || auto) price.value = value;
+            auto = Boolean(value);
+            manual = false;
+            hint.textContent = value ? 'Importe de Agenda. Podés editarlo solo para esta prótesis. No se crea otro cargo.' : 'Ingresá el monto manualmente.';
+        }
+        visits.addEventListener('change', useVisit);
+        price.addEventListener('input', () => {
+            manual = true;
+            auto = false;
+            if (original.value) hint.textContent = 'Importe editado. El cargo de Agenda se mantiene.';
+        });
+        async function findVisits() {
+            const ticket = ++version;
+            if (previousPatient && previousPatient !== who.value) {
+                price.value = '';
+                manual = false;
+            }
+            previousPatient = who.value;
+            if (auto) price.value = '';
+            auto = false;
+            visits.hidden = true;
+            visits.required = false;
+            visits.replaceChildren(new Option('Ingresar monto manualmente', ''));
+            original.value = '';
+            hint.textContent = '';
+            pending(false);
+            if (!who.value) return;
+            pending(true);
+            hint.textContent = 'Buscando importes en Agenda…';
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 7000);
+            try {
+                const url = "{% url 'prosthesis_prices' 123456789 %}".replace('123456789', who.value);
+                const result = await fetch(url, {signal:controller.signal});
+                const data = await result.json();
+                if (ticket !== version) return;
+                for (const row of data.options) {
+                    const option = new Option(row.date + ' · $ ' + row.price + (row.mixed ? ' · Revisar otros motivos' : ''), row.id);
+                    option.dataset.price = row.price;
+                    visits.add(option);
+                }
+                visits.hidden = !data.options.length;
+                if (data.options.length === 1 && !data.options[0].mixed && !manual) {
+                    visits.selectedIndex = 1;
+                    useVisit();
+                } else hint.textContent = data.options.length ? 'Elegí una cita para copiar su importe o ingresalo manualmente.' : 'Sin cargos de prótesis disponibles en Agenda.';
+            } catch {
+                if (ticket === version) hint.textContent = 'No se pudo consultar Agenda. Revisá el importe manualmente.';
+            } finally {
+                clearTimeout(timer);
+                if (ticket === version) pending(false);
+            }
+        }
+        if (window.jQuery) window.jQuery(who).on('change', findVisits);
+        else who.addEventListener('change', findVisits);
+        if (who.value) findVisits();
+        {% endif %}
         if (window.jQuery && $("#id_paciente").length) {
             $("#id_paciente").select2({
                 placeholder: "Buscar paciente por nombre o apellido...",

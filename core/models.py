@@ -582,6 +582,10 @@ class Payment(models.Model):
 
 # 🦷 PRÓTESIS
 class Prosthesis(models.Model):
+    cita_origen = models.OneToOneField(
+        Appointment, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="protesis_agenda", editable=False,
+    )
 
     TIPOS_PROTESIS = [
         ("removible", "Prótesis removible"),

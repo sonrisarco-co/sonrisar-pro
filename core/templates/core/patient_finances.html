@@ -240,7 +240,7 @@
 </style>
 
 <div class="finanzas-container">
-<a href="{% url 'reconcile' paciente.pk %}" class="btn btn-outline-success">Vincular pagos y sustituir tratamientos</a>
+
 
     <div class="finanzas-header">
         <div>
@@ -257,6 +257,7 @@
             </a>
 
 
+            {% if sonrisar_manager %}<a class="btn-sonrisar-outline" href="{% url 'reconcile' paciente.pk %}">Vincular pagos y sustituir tratamientos</a>{% endif %}
             {% if sonrisar_manager %}<a href="{% url 'patient_credit_transfer' paciente.id %}" class="btn-sonrisar-outline">Transferir saldo</a>{% endif %}
             <a href="{% url 'cobros_nuevo_desde_paciente' paciente.id %}?next={{ request.path }}" class="btn btn-sonrisar">+ Registrar pago</a>
         </div>
@@ -302,6 +303,16 @@
         {% endif %}
     </div>
 
+    {% if cambios_protesis %}
+    <div class="panel-finanzas">
+        <h4>Sustituciones de tratamientos</h4>
+        {% for cambio in cambios_protesis %}
+        <p><b>{{ cambio.item.concepto }}</b> · {{ cambio.creado|date:"d/m/Y" }} · {{ cambio.usuario }}<br>
+        Original $ {{ cambio.bruto }} · Crédito $ {{ cambio.credito }} · Cargo actual $ {{ cambio.destino.monto_total }}<br>
+        {{ cambio.motivo }}</p>
+        {% endfor %}
+    </div>
+    {% endif %}
     <div class="panel-finanzas">
 
 
@@ -369,7 +380,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for p in presupuestos %}
+                        {% for p in presupuestos %}
                         <tr>
                             <td>{{ p.fecha|date:"d/m/Y" }}</td>
                             <td>
@@ -391,7 +402,7 @@
                             </td>
                             <td class="text-right">${{ p.total_pagado|floatformat:0 }}</td>
                             <td class="text-right">${{ p.credito_recibido|floatformat:0 }}</td>
-                            <td class="text-right"><strong>${{ p.saldo|floatformat:0 }}</strong></td>
+                            <td class="text-right">{% if p.saldo == 0 and p.total > 0 and p.estado != "cancelado" %}<span class="badge-finanzas badge-ok">Pagado</span> {% endif %}<strong>${{ p.saldo|floatformat:0 }}</strong></td>
                         </tr>
                     {% endfor %}
                 </tbody>
