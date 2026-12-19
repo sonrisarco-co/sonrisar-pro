@@ -18,7 +18,7 @@
 
 /* TÍTULOS */
 .titulo-seccion {
-    color: #1f6f6b;
+    color: #107c76;
     font-weight: bold;
 }
 
@@ -442,7 +442,7 @@ table.table.table-striped.table-hover thead tr th {
 .hc-title {
     font-size: 28px;
     font-weight: 700;
-    color: #1f6f6b;
+    color: #107c76;
     margin-bottom: 10px;
 }
 
@@ -453,7 +453,7 @@ table.table.table-striped.table-hover thead tr th {
 
 .hc-form label {
     font-weight: 600;
-    color: #1f6f6b;
+    color: #107c76;
     margin-bottom: 6px;
 }
 

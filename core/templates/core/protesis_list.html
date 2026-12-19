@@ -65,7 +65,7 @@
     </div>
 
     <div class="filtros-protesis mb-3" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
-        <strong style="color:#166862">Pago al laboratorio</strong>
+        <strong style="color:#107c76">Pago al laboratorio</strong>
         <a href="?filtro=lab_sin_marcar" class="btn btn-sm {% if filtro == 'lab_sin_marcar' %}btn-sonrisar{% else %}btn-outline-secondary{% endif %}">Entregadas sin marcar</a>
         <a href="?filtro=lab_pendientes" class="btn btn-sm {% if filtro == 'lab_pendientes' %}btn-sonrisar{% else %}btn-outline-secondary{% endif %}">Pendientes de pago</a>
         {% if sonrisar_manager %}<a class="btn btn-sm btn-outline-success" href="{% url 'lab_report' %}">Informe mensual</a>{% endif %}
@@ -239,9 +239,9 @@
 {% include "core/prosthesis_balances.html" %}
 <style>
     .lab-edit[open] {width:100%}
-    .lab-edit summary {color:#075e59;font-weight:600;cursor:pointer;padding:9px;border:1px solid #98cac4;border-radius:10px}
+    .lab-edit summary {color:#107c76;font-weight:600;cursor:pointer;padding:9px;border:1px solid #98cac4;border-radius:10px}
     .lab-fields {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin:14px 0}
-    .lab-fields label {font-size:14px;color:#155b56}
+    .lab-fields label {font-size:14px;color:#107c76}
     .lab-status {display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; padding:12px 14px; margin-top:12px; background:#f4fbfa; border:1px solid #d6ebe8; border-radius:12px; color:#395652}
     .lab-status small {display:block; margin-top:3px}
     .lab-status form {margin:0}
@@ -250,7 +250,7 @@
     }
 
     .titulo-seccion {
-        color: #107361;
+        color: #107c76;
         font-weight: 600;
     }
 
@@ -288,7 +288,7 @@
     .mini-numero {
         font-size: 1.25rem;
         font-weight: 700;
-        color: #107361;
+        color: #107c76;
         line-height: 1;
     }
 
@@ -322,7 +322,7 @@
     }
 
     .label-card {
-        color: #107361;
+        color: #107c76;
         font-size: 0.78rem;
         font-weight: 800;
         text-transform: uppercase;
@@ -354,7 +354,7 @@
 
     .badge-etapa {
         background: #e7f7f6;
-        color: #107361;
+        color: #107c76;
         border: 1px solid #bde8e5;
     }
 
@@ -364,7 +364,7 @@
         padding: 6px 8px;
         font-size: .87rem;
         font-weight: 700;
-        color: #107361;
+        color: #107c76;
         background: #e7f7f6;
         border: 1px solid #bde8e5;
         cursor: pointer;
@@ -448,17 +448,17 @@
     }
 
     .btn-pago {
-        background: #0f766e;
+        background: #16827c;
         color: #ffffff;
-        border: 1px solid #0f766e;
+        border: 1px solid #107c76;
         border-radius: 8px;
         font-weight: 700;
     }
 
     .btn-pago:hover {
-        background: #115e59;
+        background: #106e69;
         color: #ffffff;
-        border-color: #115e59;
+        border-color: #106e69;
     }
 
     .btn-outline-primary,
@@ -575,7 +575,7 @@
 
     .protesis-extra strong {
         display: block;
-        color: #0f766e;
+        color: #107c76;
         font-size: .78rem;
         text-transform: uppercase;
         letter-spacing: .04em;
@@ -655,7 +655,7 @@
 
     .trabajo-card {
         margin-top: 6px;
-        color: #0f766e;
+        color: #107c76;
         font-size: .96rem;
         font-weight: 700;
         line-height: 1.3;
