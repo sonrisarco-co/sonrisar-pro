@@ -1,5 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from .scheduling import minutos, se_cruzan, reservar_grilla, validar_reserva, bloquear_agenda_fecha
+from .scheduling import en_descanso, fecha_uruguay, minutos, se_cruzan, reservar_grilla, validar_reserva, bloquear_agenda_fecha
 from datetime import date, time, timedelta, datetime
 import requests
 from django.utils.text import slugify
@@ -91,7 +91,7 @@ from .forms import (
 from django.db.models import Count
 
 def home(request):
-    today = date.today()
+    today = fecha_uruguay()
 
     primera_cita_paciente = (
         Appointment.objects
@@ -650,7 +650,7 @@ def appointment_new(request):
     if paciente_id:
         initial_data["paciente"] = paciente_id
 
-    # 🚫 VALIDAR HORARIOS BLOQUEADOS (14:00 y 14:30 solo de lunes a viernes)
+    # 🚫 VALIDAR HORARIOS BLOQUEADOS (14:00 a 15:00 solo de lunes a viernes)
     fecha_obj = None
     if fecha:
         try:
@@ -658,7 +658,7 @@ def appointment_new(request):
         except Exception:
             fecha_obj = None
 
-    if hora in ["14:00", "14:15", "14:30", "14:45"] and fecha_obj and fecha_obj.weekday() != 5:
+    if fecha_obj and hora and hora.startswith("14:") and fecha_obj.weekday() < 5:
         messages.error(request, "Ese horario está bloqueado.")
         return redirect(next_url)
 
@@ -692,7 +692,7 @@ def appointment_new(request):
             # 🚫 VALIDAR HORARIO EN POST
             hora_cita = nueva_cita.hora.strftime("%H:%M")
 
-            if hora_cita in ["14:00", "14:15", "14:30", "14:45"] and nueva_cita.fecha.weekday() != 5:
+            if en_descanso(nueva_cita.fecha, nueva_cita.hora, nueva_cita.duracion):
                 messages.error(request, "Ese horario está bloqueado.")
                 return redirect(next_url)
 
@@ -997,7 +997,7 @@ def appointment_move_time(request, id):
         }, status=400)
 
     # 🚫 BLOQUEO DESCANSO (sábado queda libre)
-    if hora_str in {"14:00", "14:15", "14:30", "14:45"} and nueva_fecha.weekday() != 5:
+    if en_descanso(nueva_fecha, nueva_hora, cita.duracion):
         return JsonResponse({
             "success": False,
             "error": "Ese horario está bloqueado."
@@ -3654,7 +3654,6 @@ def agenda_day(request, day, month, year):
                            and (not profesional or str(c.odontologo_id) == profesional)]
     citas = [c for c in citas if c.estado not in {"cancelado", "sin_respuesta"}]
 
-    HORARIOS_BLOQUEADOS = {"14:00", "14:15", "14:30", "14:45"}
 
     contextos_financieros = _obtener_contexto_financiero_citas(
         citas,
@@ -3809,7 +3808,7 @@ def agenda_day(request, day, month, year):
             })
             continue
 
-        if hora_txt in HORARIOS_BLOQUEADOS and fecha.weekday() != 5 and not citas_por_bloque.get(h):
+        if en_descanso(fecha, h) and not citas_por_bloque.get(h):
             horarios.append({
                 "hora": h,
                 "bloqueado": True,
@@ -3945,7 +3944,7 @@ def agenda_day(request, day, month, year):
         .values_list("fecha", flat=True)
     )
     semanas_almanaque = []
-    hoy = date.today()
+    hoy = fecha_uruguay()
     for semana in semanas_raw:
         semanas_almanaque.append([
             {
@@ -4379,7 +4378,7 @@ def obtener_pacientes_con_pago(request, pacientes):
 
 
 def agenda_week(request):
-    hoy = date.today()
+    hoy = fecha_uruguay()
     inicio_semana = hoy - timedelta(days=hoy.weekday())  # lunes
     fin_semana = inicio_semana + timedelta(days=6)
 
@@ -4443,7 +4442,7 @@ def agenda_week(request):
 
 
 def agenda_month(request):
-    hoy = date.today()
+    hoy = fecha_uruguay()
     primer_dia = hoy.replace(day=1)
 
     if hoy.month == 12:
@@ -4476,7 +4475,7 @@ def agenda_month(request):
 
 # VISTA DEL CALENDARIO MENSUAL
 def agenda_mensual_calendario(request):
-    hoy = date.today()
+    hoy = fecha_uruguay()
     year = int(request.GET.get("year", hoy.year))
     month = int(request.GET.get("month", hoy.month))
 
@@ -4520,7 +4519,6 @@ def agenda_mensual_calendario(request):
 
     horarios_base = generar_horarios()
     slots_por_dia = {}
-    HORARIOS_BLOQUEADOS = {"14:00", "14:15", "14:30", "14:45"}
 
     dias_en_grilla = set()
     for semana in semanas:
@@ -4548,7 +4546,7 @@ def agenda_mensual_calendario(request):
                 })
                 continue
 
-            if hora_txt in HORARIOS_BLOQUEADOS and date(year, month, d).weekday() != 5:
+            if en_descanso(date(year, month, d), h):
                 slots.append({
                     "hora": h,
                     "ocupado": False,
@@ -5122,7 +5120,7 @@ def inventory_delete(request, pk):
 
 
 def agenda_calendar_month(request):
-    hoy = date.today()
+    hoy = fecha_uruguay()
     year = hoy.year
     month = hoy.month
 
@@ -5147,7 +5145,7 @@ def agenda_calendar_month(request):
 
 
 def agenda_calendario(request):
-    today = date.today()
+    today = fecha_uruguay()
 
     month = int(request.GET.get("month", today.month))
     year = int(request.GET.get("year", today.year))
@@ -5241,11 +5239,12 @@ def agenda_horarios_dia(request, year, month, day):
         "fecha": fecha,
         "horarios": horarios,
         "ocupados": ocupados,
+        "descansos": [h for h in horarios if en_descanso(fecha, h)],
     })
 
 
 def agenda_hoy(request):
-    hoy = date.today()
+    hoy = fecha_uruguay()
     return redirect(
         "agenda_day",
         day=hoy.day,
@@ -5424,7 +5423,7 @@ def color_cita_por_motivo(motivo):
 def agenda_pro(request):
     import calendar
 
-    hoy = date.today()
+    hoy = fecha_uruguay()
 
     fecha_str = request.GET.get("fecha")
     q = request.GET.get("q", "").strip()
@@ -5519,7 +5518,7 @@ def agenda_pro(request):
                                "citas": [], "fecha": dia, "hora": hora})
                 continue
 
-            if not citas_en_bloque and dia.weekday() < 5 and hora.hour == 14:
+            if not citas_en_bloque and en_descanso(dia, hora):
                 celdas.append({"ocupado": False, "bloqueado": True,
                                "tipo_bloqueo": "descanso", "motivo_bloqueo": "Descanso",
                                "citas": [], "fecha": dia, "hora": hora})
@@ -6640,7 +6639,7 @@ def bloquear_horario(request):
         messages.error(request, "Ese día ya está bloqueado completamente.")
         return redirect(f"{reverse('agenda_pro')}?fecha={fecha_obj.strftime('%Y-%m-%d')}")
 
-    if hora_str in {"14:00", "14:15", "14:30", "14:45"} and fecha_obj.weekday() != 5:
+    if en_descanso(fecha_obj, hora_obj):
         messages.error(request, "Ese horario ya corresponde al descanso.")
         return redirect(f"{reverse('agenda_pro')}?fecha={fecha_obj.strftime('%Y-%m-%d')}")
 
