@@ -11,9 +11,10 @@ from . import views
 
 from . import views_tratamientos, comisiones_geisha, birthdays, debt_views
 
-from . import reconciliation
+from . import reconciliation, agenda_links
 
 urlpatterns = [
+    path("protesis/importes/<int:patient_id>/", agenda_links.prices, name="prosthesis_prices"),
     path("pacientes/<int:id>/conciliar/", reconciliation.reconcile, name="reconcile"),
     path("pacientes/cumpleanos/", birthdays.birthdays, name="birthdays"),
     path("pacientes/cumpleanos/<int:id>/saludado/", birthdays.mark_greeting, name="birthday_mark"),

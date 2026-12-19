@@ -146,7 +146,8 @@
                             </div>
 
                             <div>
-                                <strong>Monto:</strong>
+                                {% if item.replacement %}<strong>Original $ {{ item.replacement.bruto }}</strong>
+                                Crédito −$ {{ item.replacement.credito }}<br><strong>Neto</strong>{% else %}<strong>Monto:</strong>{% endif %}
                                 $ {{ item.monto_total|default:"0" }}
                             </div>
 
