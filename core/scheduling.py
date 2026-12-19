@@ -1,5 +1,6 @@
 """Intervalos de citas. El extremo final no ocupa el turno siguiente."""
-from datetime import time
+from datetime import time, datetime
+from zoneinfo import ZoneInfo
 from django.core.exceptions import ValidationError
 from django.db import connection
 
@@ -17,6 +18,15 @@ def minutos(hora):
 
 def se_cruzan(inicio, fin, otro_inicio, otro_fin):
     return inicio < otro_fin and otro_inicio < fin
+
+
+def fecha_uruguay():
+    return datetime.now(ZoneInfo("America/Montevideo")).date()
+
+
+def en_descanso(fecha, hora, duracion=1):
+    inicio = minutos(hora)
+    return fecha.weekday() < 5 and se_cruzan(inicio, inicio + duracion, 840, 900)
 
 
 def validar_reserva(cita):
@@ -40,7 +50,7 @@ def validar_reserva(cita):
         raise ValidationError({"hora": "La cita completa debe quedar entre las 09:00 y las 20:00."})
     if DayBlock.objects.filter(fecha=cita.fecha).exists():
         raise ValidationError({"fecha": "Ese día está bloqueado."})
-    if cita.fecha.weekday() != 5 and se_cruzan(inicio, fin, 14 * 60, 15 * 60):
+    if en_descanso(cita.fecha, cita.hora, cita.duracion):
         raise ValidationError({"duracion": "La cita se superpone con el descanso de 14:00 a 15:00."})
     # Respetar el ancho de cada bloqueo manual en el esquema mixto vigente.
     from .views import horarios_para_fecha

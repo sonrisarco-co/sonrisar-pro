@@ -17,6 +17,8 @@
                         {{ hora|time:"H:i" }}<br>
                         Ocupado
                     </div>
+                {% elif hora in descansos %}
+                    <div class="btn btn-light w-100 disabled">{{ hora|time:"H:i" }}<br>Descanso</div>
                 {% else %}
                     <a href="{% url 'appointment_new' %}?fecha={{ fecha }}&hora={{ hora }}"
                        class="btn btn-sonrisar w-100">
