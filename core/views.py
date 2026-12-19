@@ -6296,6 +6296,11 @@ def _detalle_cobros_paciente_sin_transferencias(paciente):
 
                 return {
                     "ok": True,
+                    "metodos_por_pago": {
+                        str(p.get("id")): p.get("metodo_detallado") or p.get("metodo")
+                        for p in data.get("pagos") or []
+                        if str(p.get("patient_id")) == str(paciente.id)
+                    },
                     # El total rápido es la fuente autoritativa para el saldo.
                     "total_pagado": total_pagado_resumen,
                     "total_pagado_bruto": total_pagado_bruto,
@@ -6441,7 +6446,7 @@ def patient_finances(request, id):
     presupuestos = list(
         Budget.objects
         .filter(paciente=paciente)
-        .prefetch_related("items", "pagos", "ajustes", "transferencias_enviadas", "transferencias_recibidas")
+        .prefetch_related("items", "linkedreceipt_set", "pagos", "ajustes", "transferencias_enviadas", "transferencias_recibidas")
         .order_by("-fecha", "-id")
     )
 
@@ -6452,6 +6457,8 @@ def patient_finances(request, id):
     saldo_presupuestos = Decimal("0")
     presupuestos_data = []
     movimientos_presupuesto = []
+    from datetime import date, datetime
+    metodos = resumen_cobros.get("metodos_por_pago", {})
 
     for presupuesto in presupuestos:
         total_original = _decimal_seguro(presupuesto.total)
@@ -6471,7 +6478,23 @@ def patient_finances(request, id):
             total_pagado_presupuestos += total_pagado
             saldo_presupuestos += saldo
 
+        vinculados = list(presupuesto.linkedreceipt_set.all())
+        for recibo in vinculados:
+            try:
+                fecha = datetime.strptime(recibo.fecha[:10], "%d/%m/%Y").date()
+            except ValueError:
+                fecha = date.min
+            movimientos_presupuesto.append({
+                "fecha": fecha, "fecha_cobros": recibo.fecha,
+                "tipo": f"Cobros #{recibo.pago_id} · Presupuesto #{presupuesto.pk}",
+                "concepto": recibo.concepto or "Pago vinculado",
+                "metodo": metodos.get(str(recibo.pago_id)) or "Sin información",
+                "monto": recibo.monto, "presupuesto_id": presupuesto.pk,
+                "clase": "vinculado",
+            })
+
         presupuestos_data.append({
+            "vinculado": bool(vinculados),
             "id": presupuesto.id,
             "fecha": presupuesto.fecha,
             "diagnostico": presupuesto.diagnostico,
@@ -6561,7 +6584,7 @@ def patient_finances(request, id):
         "core/patient_finances.html",
         {
             "paciente": paciente,
-        "cambios_protesis": Replacement.objects.filter(destino__paciente=paciente).select_related("item", "destino").order_by("-creado"),
+            "cambios_protesis": Replacement.objects.filter(destino__paciente=paciente).select_related("item", "destino").order_by("-creado"),
             "total_citas": total_citas,
             "total_pagado_cobros": resumen_cobros.get("total_pagado_sin_transferencias", total_pagado_cobros),
             "transferencias_saldo": _transferencias_paciente(paciente.id),
@@ -6579,6 +6602,7 @@ def patient_finances(request, id):
             "total_presupuestos_aceptados": total_presupuestos_aceptados,
             "total_pagado_presupuestos": total_pagado_presupuestos,
             "saldo_presupuestos": saldo_presupuestos,
+            "ajustables": [p for p in presupuestos_data if not p["vinculado"]],
             "presupuestos": presupuestos_data,
             "movimientos_presupuesto": movimientos_presupuesto,
             "citas": citas_data,
