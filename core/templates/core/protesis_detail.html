@@ -27,6 +27,17 @@
         </div>
     </div>
 
+    {% with marcas=protesis.marcas_laboratorio.all %}
+    {% if marcas %}
+    <details class="card shadow-sm mb-4 p-3">
+        <summary>Laboratorio · {% if marcas.0.pagada %}Pagada{% else %}Sin marcar{% endif %} · Ver historial</summary>
+        {% for marca in marcas %}
+        <p class="mt-2 mb-0">{{ marca.fecha|date:"d/m/Y H:i" }} · {{ marca.usuario }} · {% if marca.pagada %}Pago marcado{% else %}Marca retirada{% endif %}</p>
+        {% endfor %}
+    </details>
+    {% endif %}
+    {% endwith %}
+
     <div class="card shadow-sm mb-4">
         <div class="card-body">
             <div class="row">

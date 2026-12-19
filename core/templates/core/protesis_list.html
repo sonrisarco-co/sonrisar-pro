@@ -63,6 +63,11 @@
         </a>
     </div>
 
+    <div class="filtros-protesis mb-3" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+        <strong style="color:#166862">Pago al laboratorio</strong>
+        <a href="?filtro=lab_sin_marcar" class="btn btn-sm {% if filtro == 'lab_sin_marcar' %}btn-sonrisar{% else %}btn-outline-secondary{% endif %}">Entregadas sin marcar</a>
+        <a href="?filtro=lab_pagadas" class="btn btn-sm {% if filtro == 'lab_pagadas' %}btn-sonrisar{% else %}btn-outline-secondary{% endif %}">Pagadas al laboratorio</a>
+    </div>
     {% if protesis %}
 
         <div class="row g-3">
@@ -176,6 +181,31 @@
 
                         </div>
 
+                        {% if item.estado == "entregada" %}
+                        <div class="lab-status">
+                            <div>
+                                {% if item.marca_lab.pagada %}
+                                <strong style="color:#086843">✓ Pagada al laboratorio</strong>
+                                <small>{{ item.marca_lab.fecha|date:"d/m/Y H:i" }} · {{ item.marca_lab.usuario }}</small>
+                                {% else %}
+                                <strong>Laboratorio · Sin marcar</strong>
+                                {% endif %}
+                            </div>
+                            {% if sonrisar_manager %}
+                            <form method="post" action="{% url 'mark_lab' item.id %}" class="lab-form"
+                                  onsubmit="return confirm('{% if item.marca_lab.pagada %}¿Retirar la marca de pago{% else %}¿Confirmás que ya pagaste al laboratorio{% endif %} por la prótesis #{{ item.pk }}? Esta acción no modifica la caja ni el saldo del paciente.')">
+                                {% csrf_token %}
+                                <input type="hidden" name="version" value="{{ item.marca_lab.pk|default:'0' }}">
+                                <input type="hidden" name="filtro" value="{{ filtro }}">
+                                {% if item.marca_lab.pagada %}
+                                <button class="btn btn-sm btn-outline-secondary" name="accion" value="deshacer">Deshacer marca</button>
+                                {% else %}
+                                <button class="btn btn-sm btn-sonrisar" name="accion" value="pagar">Marcar como pagada al laboratorio</button>
+                                {% endif %}
+                            </form>
+                            {% endif %}
+                        </div>
+                        {% endif %}
                         <div class="acciones-card mt-3">
 
                             <a href="{% url 'protesis_detail' item.id %}" class="btn btn-sm btn-outline-primary">
@@ -183,7 +213,7 @@
                             </a>
 
                             <a href="{% url 'cobros_nuevo_desde_protesis' item.id %}" class="btn btn-sm btn-pago">
-                                💰 Pago
+                                💰 Cobrar al paciente
                             </a>
 
                             {% if item.ordenes_laboratorio.exists %}
@@ -228,6 +258,9 @@
 </div>
 
 <style>
+    .lab-status {display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; padding:12px 14px; margin-top:12px; background:#f4fbfa; border:1px solid #d6ebe8; border-radius:12px; color:#395652}
+    .lab-status small {display:block; margin-top:3px}
+    .lab-status form {margin:0}
     .protesis-page {
         max-width: 1180px;
     }
@@ -725,7 +758,7 @@
 <script>
 // Recuerda la tarjeta y su posición antes de salir de la lista.
 (function () {
-    const config = {"key": "sonrisarProtesisPosicion", "card": ".protesis-card", "links": ".protesis-card a", "forms": ".etapa-form, .estado-form", "changes": ".etapa-form select, .estado-form select", "filters": ".filtros-protesis a", "restoreFilter": true};
+    const config = {"key": "sonrisarProtesisPosicion", "card": ".protesis-card", "links": ".protesis-card a", "forms": ".etapa-form, .estado-form, .lab-form", "changes": ".etapa-form select, .estado-form select", "filters": ".filtros-protesis a", "restoreFilter": true};
     const key = config.key;
     const currentURL = () => location.pathname + location.search;
     const clear = () => { try { sessionStorage.removeItem(key); } catch (error) {} };

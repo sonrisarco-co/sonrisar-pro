@@ -1159,3 +1159,13 @@ class Replacement(models.Model):
     motivo = models.CharField(max_length=240)
     usuario = models.CharField(max_length=150)
     creado = models.DateTimeField(auto_now_add=True)
+
+
+class LabPaymentMark(models.Model):
+    protesis = models.ForeignKey(Prosthesis, on_delete=models.CASCADE, related_name="marcas_laboratorio")
+    pagada = models.BooleanField()
+    usuario = models.CharField(max_length=150)
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
