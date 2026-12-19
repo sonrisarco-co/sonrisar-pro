@@ -282,6 +282,7 @@ urlpatterns = [
     # PRÓTESIS
     # =====================
 
+    path("protesis/informe-laboratorio/", lab_payments.report, name="lab_report"),
     path("protesis/<int:id>/pago-laboratorio/", lab_payments.mark_lab, name="mark_lab"),
     path("protesis/", views.protesis_list, name="protesis_list"),
     path("protesis/informe-activas/", views.protesis_activas_informe, name="protesis_activas_informe"),

@@ -1,0 +1,25 @@
+{% extends "core/base.html" %}
+{% block content %}
+<main class="container my-4" style="max-width:1100px">
+<a href="{% url 'protesis_list' %}?filtro=entregadas">← Prótesis entregadas</a>
+<h2 class="mt-3" style="color:#12665e">Pagos a laboratorios</h2>
+<form class="my-3"><label>Mes de pago <input type="month" name="mes" required value="{{ month }}"></label> <button class="btn btn-success">Consultar</button></form>
+<p>El mes se aplica a los pagos según su fecha efectiva. Los pendientes incluyen solo trabajos marcados expresamente como pendientes. El margen es el precio neto del trabajo menos el costo del laboratorio, sin descontar otros gastos ni considerar cuánto abonó el paciente.</p>
+{% for group in groups %}
+<section class="card p-3 mb-3">
+<h4 style="color:#12665e">{{ group.title }} · {{ group.rows|length }}</h4>
+<p>Costo registrado <strong>$ {{ group.total|floatformat:2 }}</strong>{% if group.missing %} · Total parcial. Sin costo informado en {{ group.missing }} trabajo(s).{% endif %}</p>
+{% if group.rows %}
+<div class="table-responsive"><table class="table">
+<thead><tr><th>Fecha de pago</th><th>Paciente y trabajo</th><th>Laboratorio</th><th>Costo</th><th>Precio neto</th><th>Margen</th></tr></thead>
+<tbody>{% for p in group.rows %}
+<tr><td>{{ p.marca_lab.fecha_pago|date:"d/m/Y"|default:"—" }}</td>
+<td><a href="{% url 'protesis_detail' p.pk %}">#{{ p.pk }} · {{ p.paciente }}</a><br>{{ p.trabajo|default:p.get_tipo_protesis_display }}</td>
+<td>{{ p.marca_lab.laboratorio|default:"—" }}</td>
+<td>{% if p.marca_lab.costo != None %}$ {{ p.marca_lab.costo|floatformat:2 }}{% else %}—{% endif %}</td>
+<td>{% if p.monto_total %}$ {{ p.monto_total|floatformat:2 }}{% else %}—{% endif %}</td>
+<td>{% if p.margen_lab != None %}$ {{ p.margen_lab|floatformat:2 }}{% else %}—{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>{% endif %}
+</section>{% endfor %}
+</main>
+{% endblock %}
