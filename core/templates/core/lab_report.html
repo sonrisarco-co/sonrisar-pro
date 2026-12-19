@@ -1,14 +1,14 @@
 {% extends "core/base.html" %}
 {% block content %}
-<main class="container my-4" style="max-width:1100px">
-<a href="{% url 'protesis_list' %}?filtro=entregadas">← Prótesis entregadas</a>
+<main class="container my-4 sr-report" style="max-width:1100px">
+<a class="sr-back" href="{% url 'protesis_list' %}?filtro=entregadas">← Prótesis entregadas</a>
 <h2 class="mt-3" style="color:#12665e">Pagos a laboratorios</h2>
 <form class="my-3"><label>Mes de pago <input type="month" name="mes" required value="{{ month }}"></label> <button class="btn btn-success">Consultar</button></form>
-<p>El mes se aplica a los pagos según su fecha efectiva. Los pendientes incluyen solo trabajos marcados expresamente como pendientes. El margen es el precio neto del trabajo menos el costo del laboratorio, sin descontar otros gastos ni considerar cuánto abonó el paciente.</p>
+<details><summary>Cómo se calculan los importes</summary><p>El mes se aplica a los pagos según su fecha efectiva. Los pendientes incluyen solo trabajos marcados expresamente como pendientes. El margen es el precio neto del trabajo menos el costo del laboratorio, sin descontar otros gastos ni considerar cuánto abonó el paciente.</p></details>
 {% for group in groups %}
 <section class="card p-3 mb-3">
 <h4 style="color:#12665e">{{ group.title }} · {{ group.rows|length }}</h4>
-<p>Costo registrado <strong>$ {{ group.total|floatformat:2 }}</strong>{% if group.missing %} · Total parcial. Sin costo informado en {{ group.missing }} trabajo(s).{% endif %}</p>
+<p>Costo registrado <strong>$ {{ group.total|floatformat:2 }}</strong>{% if group.missing %} · Total parcial · Trabajos sin costo informado {{ group.missing }}{% endif %}</p>
 {% if group.rows %}
 <div class="table-responsive"><table class="table">
 <thead><tr><th>Fecha de pago</th><th>Paciente y trabajo</th><th>Laboratorio</th><th>Costo</th><th>Precio neto</th><th>Margen</th></tr></thead>

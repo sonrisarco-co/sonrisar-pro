@@ -1,0 +1,64 @@
+<style>
+html body {
+    --bs-primary: #08736e;
+    --bs-primary-rgb: 8,115,110;
+    --bs-link-color: #076963;
+    --bs-link-color-rgb: 7,105,99;
+    --bs-link-hover-color: #064e4b;
+    --bs-link-hover-color-rgb: 6,78,75;
+    --bs-focus-ring-color: rgba(38,171,165,.24);
+    --bs-primary-bg-subtle: #e6f7f5;
+    --bs-primary-text-emphasis: #125954;
+    --bs-primary-border-subtle: #b3dfda;
+    accent-color:#08736e;
+}
+body main a[href]:not([class]), body main a.link-primary, body main a.btn-link,
+body main .text-primary, body main .link-primary:visited {
+    color:#076963 !important;
+    font-weight:600;
+    text-decoration:none;
+    text-underline-offset:.23em;
+}
+body main a[href]:not([class]):is(:hover,:focus-visible),
+body main a:is(.link-primary,.btn-link):hover {color:#064e4b !important;text-decoration:underline}
+body a:focus-visible, body button:focus-visible {outline:3px solid #16847e;outline-offset:3px}
+body .btn-primary,body .btn-outline-primary {
+    --bs-btn-color:#fff;--bs-btn-bg:#08736e;--bs-btn-border-color:#08736e;
+    --bs-btn-hover-color:white;--bs-btn-hover-bg:#095d59;--bs-btn-hover-border-color:#095d59;
+    --bs-btn-active-color:white;--bs-btn-active-bg:#074d49;--bs-btn-active-border-color:#074d49;
+    --bs-btn-disabled-bg:#598f8c;--bs-btn-disabled-border-color:#598f8c;
+    --bs-btn-focus-shadow-rgb:38,171,165;
+    border-radius:9px;font-weight:600;
+}
+body .btn-outline-primary {--bs-btn-color:#086d67;--bs-btn-bg:transparent;--bs-btn-border-color:#69aaa5}
+body .nav,body .pagination,body .dropdown-menu {
+    --bs-nav-link-color:#096b66;--bs-nav-link-hover-color:#064e4b;
+    --bs-nav-pills-link-active-bg:#08736e;--bs-dropdown-link-active-bg:#08736e;
+    --bs-pagination-active-bg:#08736e;--bs-pagination-active-border-color:#08736e;
+}
+body .form-control:focus,body .form-select:focus,body .form-check-input:focus {
+    border-color:#26aba5;box-shadow:0 0 0 .2rem rgba(38,171,165,.18);
+}
+body .form-check-input:checked {background-color:#08736e;border-color:#08736e}
+body .select2-container--default .select2-results__option--highlighted[aria-selected],
+body .select2-container--default .select2-results__option--highlighted.select2-results__option--selectable {
+    color:white;background:#08736e;
+}
+body main .sr-report .card, body main .rc form, body main .rc article {
+    border:1px solid #d9e9e6;border-radius:16px;box-shadow:0 4px 16px #113d3809;
+}
+body main .sr-report .table thead th {
+    background:#e7f6f4 !important;color:#135c57 !important;font-size:.88rem;
+    border:none;white-space:nowrap;
+}
+.sr-report .table td {padding:14px 10px;vertical-align:middle;border-color:#e3eeec}
+.sr-report .table tr > :nth-last-child(-n+3) {text-align:right;font-variant-numeric:tabular-nums}
+.sr-report .table tbody tr:hover > td {background:#f5fbfa}
+.sr-report form {display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.sr-report input {padding:7px 12px;border-radius:9px;border:1px solid #b4d7d3}
+.sr-report .btn-success {background:#08736e;border-color:#08736e;border-radius:9px}
+.sr-report details {margin:0 0 20px;color:#425c5b}
+.sr-report summary {color:#096b66;font-weight:600}
+body main .sr-back {display:inline-flex;align-items:center;background:#eaf7f5;border-radius:10px;padding:7px 13px;font-size:.9rem;color:#12625d;text-decoration:none;font-weight:600}
+body main .sr-back:hover {background:#d5efeb;color:#064e4b}
+</style>

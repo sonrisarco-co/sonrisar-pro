@@ -40,12 +40,13 @@
         </div>
 
         <div class="mini-card">
-            <div class="mini-numero">{{ pendientes_pago }}</div>
+            <div class="mini-numero"><span id="balanceCount" data-url="{% url 'prosthesis_balances' %}">…</span></div>
             <div class="mini-texto">Con saldo</div>
         </div>
 
     </div>
 
+    <p id="balanceWarning" hidden role="status">Hay saldos sin verificar. <button type="button" class="btn btn-outline-primary btn-sm">Reintentar</button></p>
     <div class="filtros-protesis mb-5">
         <a href="{% url 'protesis_list' %}?filtro=activas"
            class="btn btn-sm {% if filtro == 'activas' %}btn-sonrisar{% else %}btn-outline-secondary{% endif %}">
@@ -163,17 +164,13 @@
 
                             <div>
                                 <strong>Pagado:</strong>
-                                $ {{ item.total_pagado_mostrado|default:"0" }}
+                                <span data-paid>Consultando…</span>
                             </div>
 
                             <div>
                                 <strong>Saldo:</strong>
 
-                                {% if item.saldo_mostrado == 0 %}
-                                    <span class="saldo-pago">✅ Paga</span>
-                                {% else %}
-                                    <span class="saldo-debe">$ {{ item.saldo_mostrado }}</span>
-                                {% endif %}
+                                <span data-balance>Consultando…</span>
                             </div>
 
                             <div class="flex-grow-1">
@@ -237,6 +234,9 @@
 
 </div>
 
+{{ balance_ids|json_script:"balanceIds" }}
+
+{% include "core/prosthesis_balances.html" %}
 <style>
     .lab-edit[open] {width:100%}
     .lab-edit summary {color:#075e59;font-weight:600;cursor:pointer;padding:9px;border:1px solid #98cac4;border-radius:10px}
