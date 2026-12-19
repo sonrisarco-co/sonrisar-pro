@@ -372,11 +372,11 @@
                     <tr>
                         <th>Fecha</th>
                         <th>Diagnóstico / tratamiento</th>
-                        <th>Estado</th>
+                        <th>Estado del presupuesto</th>
                         <th class="text-right">Total efectivo</th>
-                        <th class="text-right">Pagado</th>
+                        <th class="text-right">Abonado</th>
                         <th class="text-right">Crédito aplicado</th>
-                        <th class="text-right">Saldo</th>
+                        <th class="text-right">Saldo y estado de pago</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -412,14 +412,14 @@
         {% endif %}
     </div>
 
-    {% if presupuestos %}
+    {% if ajustables %}
     <div class="panel-finanzas">
         <h4>Ajustes y transferencias de saldo</h4>
         <div class="gestion-ayuda">
             Estos movimientos son administrativos de Sonrisar Pro. No registran cobros, no mueven Caja y no generan documentos para DGI.
         </div>
         <div class="gestion-grid">
-            {% for p in presupuestos %}
+            {% for p in ajustables %}
                 <div class="gestion-card">
                     <h5>Presupuesto #{{ p.id }}</h5>
                     <div class="gestion-ayuda">
@@ -460,6 +460,7 @@
 
     <div class="panel-finanzas">
         <h4>Movimientos de presupuestos</h4>
+        <p class="gestion-ayuda">Los pagos vinculados ya están incluidos en el total de Cobros.</p>
 
         {% if movimientos_presupuesto %}
             <table class="tabla-finanzas">
@@ -475,7 +476,7 @@
                 <tbody>
                     {% for m in movimientos_presupuesto %}
                         <tr>
-                            <td>{{ m.fecha|date:"d/m/Y" }}</td>
+                            <td>{% if m.fecha_cobros %}{{ m.fecha_cobros }}{% else %}{{ m.fecha|date:"d/m/Y" }}{% endif %}</td>
                             <td>{{ m.tipo }}</td>
                             <td>{{ m.concepto }}</td>
                             <td>{{ m.metodo }}</td>

@@ -133,7 +133,7 @@
 
                         </div>
 
-                        <div class="protesis-extra mt-3">
+                        <div class="protesis-extra mt-3{% if item.replacement %} con-credito{% endif %}">
 
                             <div>
                                 <strong>Inicio:</strong>
@@ -145,9 +145,12 @@
                                 {{ item.fecha_retorno|date:"d/m/Y"|default:"—" }}
                             </div>
 
+                            {% if item.replacement %}
+                            <div><strong>Original</strong>$ {{ item.replacement.bruto|floatformat:"-2g" }}</div>
+                            <div><strong>Crédito</strong>−$ {{ item.replacement.credito|floatformat:"-2g" }}</div>
+                            {% endif %}
                             <div>
-                                {% if item.replacement %}<strong>Original $ {{ item.replacement.bruto }}</strong>
-                                Crédito −$ {{ item.replacement.credito }}<br><strong>Neto</strong>{% else %}<strong>Monto:</strong>{% endif %}
+                                <strong>{% if item.replacement %}Neto{% else %}Monto{% endif %}</strong>
                                 $ {{ item.monto_total|default:"0" }}
                             </div>
 
@@ -541,6 +544,10 @@
         padding-top: 18px;
     }
 
+    @media (min-width: 1100px) {
+        .protesis-extra.con-credito { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    }
+    .protesis-extra.con-credito > .flex-grow-1 { grid-column: 1 / -1; }
     .protesis-extra > div {
         background: #f8ffff;
         border: 1px solid #e3f2f1;
