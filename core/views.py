@@ -618,6 +618,8 @@ def _calendar_saved_appointment_url(next_url, cita):
     target = urlsplit(next_url)
     if target.scheme or target.netloc or target.path != reverse("agenda_pro"):
         return next_url
+    if target.fragment == "agenda-origen":
+        return next_url
     params = dict(parse_qsl(target.query, keep_blank_values=True))
     params["fecha"] = cita.fecha.isoformat()
     params["mini_fecha"] = cita.fecha.isoformat()
