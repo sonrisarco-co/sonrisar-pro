@@ -1,0 +1,33 @@
+{% extends "core/base.html" %}
+{% block content %}
+<style>
+.rc{max-width:800px;margin:32px auto;color:#184946;padding:12px}
+.rc form,.rc article{padding:22px;border:1px solid #c4dedb;border-radius:15px;margin:18px 0}
+.rc label{display:block;margin:12px 0}
+.rc select,.rc input[type=text]{display:block;width:100%;padding:10px;border:1px solid #adcac7;border-radius:8px}
+.rc button{padding:11px 18px;background:#08746d;color:white;border:0;border-radius:9px}
+</style>
+<main class="rc">
+<a href="{% url 'patient_finances' patient.pk %}">← Finanzas</a>
+<h2>{{ patient }} · Pagos y sustituciones</h2>
+{% if error %}<p role="alert" style="color:#ae2632">{{ error }}</p>{% endif %}
+{% for h in history %}<article>{{ h.creado }} · {{ h.usuario }} · {{ h.item.concepto }} → cita {{ h.destino.fecha }}<br>
+Original $ {{ h.bruto }} − crédito $ {{ h.credito }} · Cargo actual $ {{ h.destino.monto_total }}<br>{{ h.motivo }}</article>{% endfor %}
+<form method="post">{% csrf_token %}
+<h3>Vincular pagos de Cobros</h3>
+<p>Solo se actualiza el presupuesto. Cada pago se vincula completo una vez. Revisá los conceptos antes de confirmar.</p>
+<select required name="budget"><option value="">Elegí el presupuesto</option>
+{% for b in budgets %}<option value="{{ b.pk }}">#{{ b.pk }} · {{ b.fecha }} · Pendiente $ {{ b.saldo_pendiente }}</option>{% endfor %}</select>
+{% for p in payments %}<label><input type="checkbox" name="payment" value="{{ p.id }}"> {{ p.fecha }} · {{ p.concepto }} · $ {{ p.monto }}</label>
+{% empty %}<p>Sin pagos disponibles entre los últimos 50 con identificador de paciente.</p>{% endfor %}
+<button name="action" value="link">Vincular seleccionados</button></form>
+<form method="post" onsubmit="return confirm('¿Aplicar el valor completo del tratamiento al cargo elegido? Se guardará el importe neto en la cita y en la prótesis seleccionada.')">{% csrf_token %}
+<h3>Sustituir un tratamiento ya pago</h3>
+<label>Tratamiento a reconocer<select required name="item"><option value="">Seleccioná un concepto</option>
+{% for b in budgets %}{% for i in b.items.all %}<option value="{{ i.pk }}">#{{ b.pk }} · {{ i.concepto }} · $ {{ i.total_item }}</option>{% endfor %}{% endfor %}</select></label>
+<label>Cargo original del presupuesto<select required name="source"><option value="">Elegí la cita</option>{% for a in charges %}<option value="{{ a.pk }}">#{{ a.pk }} · {{ a.fecha }} {{ a.hora }} · $ {{ a.monto_total }}</option>{% endfor %}</select></label>
+<label>Cargo de reemplazo antes del crédito<select required name="target"><option value="">Elegí la cita</option>{% for a in charges %}<option value="{{ a.pk }}">#{{ a.pk }} · {{ a.fecha }} {{ a.hora }} · $ {{ a.monto_total }}</option>{% endfor %}</select></label>
+<label>Prótesis asociada<select name="prosthesis"><option value="">Sin prótesis</option>{% for p in prostheses %}<option value="{{ p.pk }}">#{{ p.pk }} · {{ p.trabajo }} · $ {{ p.monto_total }}</option>{% endfor %}</select></label>
+<label>Motivo<input type="text" name="reason" maxlength="240" required></label>
+<button name="action" value="replace">Aplicar crédito completo</button></form></main>
+{% endblock %}

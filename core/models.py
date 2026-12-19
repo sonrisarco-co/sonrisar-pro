@@ -392,7 +392,8 @@ class Budget(models.Model):
 
     @property
     def total_pagado(self):
-        return sum((p.monto for p in self.pagos.all()), Decimal("0.00"))
+        return (sum((p.monto for p in self.pagos.all()), Decimal("0.00"))
+                + sum((p.monto for p in self.linkedreceipt_set.all()), Decimal("0.00")))
 
     @property
     def total_ajustes(self):
@@ -1132,3 +1133,25 @@ class PatientCreditTransfer(models.Model):
 
     def __str__(self):
         return f"{self.origen} → {self.destino}: ${self.monto}"
+
+
+class LinkedReceipt(models.Model):
+    presupuesto = models.ForeignKey('core.budget', on_delete=models.PROTECT)
+    pago_id = models.PositiveBigIntegerField(unique=True)
+    fecha = models.CharField(max_length=30)
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+    concepto = models.TextField()
+    usuario = models.CharField(max_length=150)
+    creado = models.DateTimeField(auto_now_add=True)
+
+
+class Replacement(models.Model):
+    item = models.OneToOneField('core.budgetitem', on_delete=models.PROTECT)
+    origen = models.ForeignKey('core.appointment', on_delete=models.PROTECT, related_name='sustituciones_origen')
+    destino = models.OneToOneField('core.appointment', on_delete=models.PROTECT)
+    protesis = models.OneToOneField('core.prosthesis', on_delete=models.PROTECT, null=True, blank=True)
+    bruto = models.DecimalField(max_digits=10, decimal_places=2)
+    credito = models.DecimalField(max_digits=10, decimal_places=2)
+    motivo = models.CharField(max_length=240)
+    usuario = models.CharField(max_length=150)
+    creado = models.DateTimeField(auto_now_add=True)

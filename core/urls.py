@@ -11,7 +11,10 @@ from . import views
 
 from . import views_tratamientos, comisiones_geisha, birthdays, debt_views
 
+from . import reconciliation
+
 urlpatterns = [
+    path("pacientes/<int:id>/conciliar/", reconciliation.reconcile, name="reconcile"),
     path("pacientes/cumpleanos/", birthdays.birthdays, name="birthdays"),
     path("pacientes/cumpleanos/<int:id>/saludado/", birthdays.mark_greeting, name="birthday_mark"),
     path("comisiones-geisha/", comisiones_geisha.comisiones, name="comisiones_geisha"),

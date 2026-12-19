@@ -163,6 +163,7 @@
                         </tr>
                     </thead>
                     <tbody>
+                        {% for r in presupuesto.linkedreceipt_set.all %}<tr><td>{{ r.fecha }}</td><td>Cobros #{{ r.pago_id }}</td><td>Vinculado</td><td>{{ r.concepto }}</td><td>$ {{ r.monto }}</td><td>{{ r.usuario }}</td></tr>{% endfor %}
                         {% for p in pagos %}
                             <tr>
                                 <td>{{ p.fecha|date:"d/m/Y" }}</td>
@@ -191,7 +192,7 @@
                             </tr>
                         {% empty %}
                             <tr>
-                                <td colspan="6" class="text-center text-muted">Aún no hay pagos registrados.</td>
+                                <td colspan="6" class="text-center text-muted">{% if not presupuesto.linkedreceipt_set.all %}Aún no hay pagos registrados.{% endif %}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
