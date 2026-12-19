@@ -1800,6 +1800,9 @@ def budget_new(request, paciente_id):
 
 def budget_edit(request, id):
     presupuesto = get_object_or_404(Budget, id=id)
+    if presupuesto.linkedreceipt_set.exists():
+        messages.error(request, "Presupuesto protegido por vínculos con Cobros.")
+        return redirect("budget_detail", id=id)
     next_url = request.GET.get("next") or request.POST.get("next") or ""
 
     if request.method == "POST":
@@ -1879,6 +1882,9 @@ def budget_edit(request, id):
 
 def budget_delete(request, id):
     presupuesto = get_object_or_404(Budget, id=id)
+    if presupuesto.linkedreceipt_set.exists():
+        messages.error(request, "Presupuesto protegido por vínculos con Cobros.")
+        return redirect("budget_detail", id=id)
     paciente_id = presupuesto.paciente_id
     next_url = request.GET.get("next") or request.POST.get("next") or ""
 
@@ -1941,6 +1947,9 @@ def budget_print(request, id):
 
 def budget_add_payment(request, id):
     presupuesto = get_object_or_404(Budget, id=id)
+    if presupuesto.linkedreceipt_set.exists():
+        messages.error(request, "Usá la conciliación de Cobros para este presupuesto.")
+        return redirect("budget_detail", id=id)
 
     if request.method == "POST":
         form = BudgetPaymentForm(request.POST)
@@ -2033,6 +2042,9 @@ def budget_payment_delete(request, payment_id):
 @require_POST
 def budget_add_adjustment(request, id):
     presupuesto_base = get_object_or_404(Budget, id=id)
+    if presupuesto_base.linkedreceipt_set.exists():
+        messages.error(request, "Usá la conciliación de Cobros para este presupuesto.")
+        return redirect("budget_detail", id=id)
     try:
         monto = Decimal(request.POST.get("monto", "").replace(",", "."))
     except (InvalidOperation, AttributeError):
@@ -2065,6 +2077,9 @@ def budget_add_adjustment(request, id):
 @require_POST
 def budget_transfer_credit(request, id):
     presupuesto_base = get_object_or_404(Budget, id=id)
+    if presupuesto_base.linkedreceipt_set.exists():
+        messages.error(request, "Usá la conciliación de Cobros para este presupuesto.")
+        return redirect("budget_detail", id=id)
     try:
         monto = Decimal(request.POST.get("monto", "").replace(",", "."))
         destino_id = int(request.POST.get("presupuesto_destino", ""))
