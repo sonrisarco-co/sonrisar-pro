@@ -30,9 +30,10 @@
     {% with marcas=protesis.marcas_laboratorio.all %}
     {% if marcas %}
     <details class="card shadow-sm mb-4 p-3">
-        <summary>Laboratorio · {% if marcas.0.pagada %}Pagada{% else %}Sin marcar{% endif %} · Ver historial</summary>
+        <summary>Laboratorio · {% if marcas.0.pagada %}Pagada{% elif marcas.0.pendiente %}Pendiente{% else %}Sin marcar{% endif %} · Ver historial</summary>
         {% for marca in marcas %}
-        <p class="mt-2 mb-0">{{ marca.fecha|date:"d/m/Y H:i" }} · {{ marca.usuario }} · {% if marca.pagada %}Pago marcado{% else %}Marca retirada{% endif %}</p>
+        <p class="mt-2 mb-0">{{ marca.fecha|date:"d/m/Y H:i" }} · {{ marca.usuario }} · {% if marca.pagada %}Pago del {{ marca.fecha_pago|date:"d/m/Y"|default:"día sin especificar" }}{% elif marca.pendiente %}Pendiente{% else %}Marca retirada{% endif %}
+        {% if sonrisar_manager %}{{ marca.laboratorio }} {% if marca.costo != None %} · $ {{ marca.costo|floatformat:2 }}{% endif %}{% endif %}</p>
         {% endfor %}
     </details>
     {% endif %}

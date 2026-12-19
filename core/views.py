@@ -2472,7 +2472,7 @@ def protesis_list(request):
         item.trabajo_mostrado = trabajo_mostrado
 
     from activity.middleware import manager
-    from .lab_payments import select_deliveries
+    from .lab_payments import select_deliveries, today
     protesis = select_deliveries(todas, filtro)
 
     return render(
@@ -2480,6 +2480,7 @@ def protesis_list(request):
         "core/protesis_list.html",
         {
             "sonrisar_manager": manager(request.user),
+            "hoy_lab": today().isoformat(),
             "protesis": protesis,
             "filtro": filtro,
             "activas": activas,
@@ -2505,7 +2506,7 @@ def protesis_cambiar_estado(request, id):
         messages.error(request, "Estado de prótesis no válido.")
 
     filtro = request.POST.get("filtro", "activas")
-    if filtro not in {"activas", "entregadas", "todas", "lab_sin_marcar", "lab_pagadas"}:
+    if filtro not in {"activas", "entregadas", "todas", "lab_sin_marcar", "lab_pagadas", "lab_pendientes"}:
         filtro = "activas"
     return redirect(f"{reverse('protesis_list')}?{urlencode({'filtro': filtro})}")
 
@@ -2524,7 +2525,7 @@ def protesis_cambiar_etapa(request, id):
         messages.error(request, "Etapa de prótesis no válida.")
 
     filtro = request.POST.get("filtro", "activas")
-    if filtro not in {"activas", "entregadas", "todas", "lab_sin_marcar", "lab_pagadas"}:
+    if filtro not in {"activas", "entregadas", "todas", "lab_sin_marcar", "lab_pagadas", "lab_pendientes"}:
         filtro = "activas"
     return redirect(f"{reverse('protesis_list')}?{urlencode({'filtro': filtro})}")
 
@@ -2600,6 +2601,7 @@ def protesis_delete(request, id):
 
 
 def protesis_detail(request, id):
+    from activity.middleware import manager
     protesis = get_object_or_404(Prosthesis, id=id)
 
     ordenes = protesis.ordenes_laboratorio.all().order_by("-id")
@@ -2609,6 +2611,7 @@ def protesis_detail(request, id):
         "core/protesis_detail.html",
         {
             "protesis": protesis,
+            "sonrisar_manager": manager(request.user),
             "ordenes": ordenes,
         }
     )

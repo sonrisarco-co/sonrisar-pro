@@ -1162,6 +1162,11 @@ class Replacement(models.Model):
 
 
 class LabPaymentMark(models.Model):
+    fecha_pago = models.DateField(null=True, blank=True)
+    laboratorio = models.CharField(max_length=120, blank=True, default="")
+    costo = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    pendiente = models.BooleanField(default=False)
+
     protesis = models.ForeignKey(Prosthesis, on_delete=models.CASCADE, related_name="marcas_laboratorio")
     pagada = models.BooleanField()
     usuario = models.CharField(max_length=150)

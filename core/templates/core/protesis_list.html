@@ -66,6 +66,8 @@
     <div class="filtros-protesis mb-3" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
         <strong style="color:#166862">Pago al laboratorio</strong>
         <a href="?filtro=lab_sin_marcar" class="btn btn-sm {% if filtro == 'lab_sin_marcar' %}btn-sonrisar{% else %}btn-outline-secondary{% endif %}">Entregadas sin marcar</a>
+        <a href="?filtro=lab_pendientes" class="btn btn-sm {% if filtro == 'lab_pendientes' %}btn-sonrisar{% else %}btn-outline-secondary{% endif %}">Pendientes de pago</a>
+        {% if sonrisar_manager %}<a class="btn btn-sm btn-outline-success" href="{% url 'lab_report' %}">Informe mensual</a>{% endif %}
         <a href="?filtro=lab_pagadas" class="btn btn-sm {% if filtro == 'lab_pagadas' %}btn-sonrisar{% else %}btn-outline-secondary{% endif %}">Pagadas al laboratorio</a>
     </div>
     {% if protesis %}
@@ -182,29 +184,7 @@
                         </div>
 
                         {% if item.estado == "entregada" %}
-                        <div class="lab-status">
-                            <div>
-                                {% if item.marca_lab.pagada %}
-                                <strong style="color:#086843">✓ Pagada al laboratorio</strong>
-                                <small>{{ item.marca_lab.fecha|date:"d/m/Y H:i" }} · {{ item.marca_lab.usuario }}</small>
-                                {% else %}
-                                <strong>Laboratorio · Sin marcar</strong>
-                                {% endif %}
-                            </div>
-                            {% if sonrisar_manager %}
-                            <form method="post" action="{% url 'mark_lab' item.id %}" class="lab-form"
-                                  onsubmit="return confirm('{% if item.marca_lab.pagada %}¿Retirar la marca de pago{% else %}¿Confirmás que ya pagaste al laboratorio{% endif %} por la prótesis #{{ item.pk }}? Esta acción no modifica la caja ni el saldo del paciente.')">
-                                {% csrf_token %}
-                                <input type="hidden" name="version" value="{{ item.marca_lab.pk|default:'0' }}">
-                                <input type="hidden" name="filtro" value="{{ filtro }}">
-                                {% if item.marca_lab.pagada %}
-                                <button class="btn btn-sm btn-outline-secondary" name="accion" value="deshacer">Deshacer marca</button>
-                                {% else %}
-                                <button class="btn btn-sm btn-sonrisar" name="accion" value="pagar">Marcar como pagada al laboratorio</button>
-                                {% endif %}
-                            </form>
-                            {% endif %}
-                        </div>
+                        {% include "core/lab_controls.html" %}
                         {% endif %}
                         <div class="acciones-card mt-3">
 
@@ -258,6 +238,10 @@
 </div>
 
 <style>
+    .lab-edit[open] {width:100%}
+    .lab-edit summary {color:#075e59;font-weight:600;cursor:pointer;padding:9px;border:1px solid #98cac4;border-radius:10px}
+    .lab-fields {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin:14px 0}
+    .lab-fields label {font-size:14px;color:#155b56}
     .lab-status {display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; padding:12px 14px; margin-top:12px; background:#f4fbfa; border:1px solid #d6ebe8; border-radius:12px; color:#395652}
     .lab-status small {display:block; margin-top:3px}
     .lab-status form {margin:0}

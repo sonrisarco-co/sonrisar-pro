@@ -1,0 +1,41 @@
+{% load l10n %}
+{% with mark=item.marca_lab %}
+<div class="lab-status">
+    <div>
+        {% if mark.pagada %}
+        <strong style="color:#086843">✓ Pagada al laboratorio · {{ mark.fecha_pago|date:"d/m/Y"|default:"Fecha por completar" }}</strong>
+        {% elif mark.pendiente %}<strong style="color:#935200">Laboratorio · Pago pendiente</strong>
+        {% else %}<strong>Laboratorio · Sin marcar</strong>{% endif %}
+        {% if mark %}<small>Registro del {{ mark.fecha|date:"d/m/Y H:i" }} · {{ mark.usuario }}</small>{% endif %}
+        {% if sonrisar_manager and mark %}
+        <small>{{ mark.laboratorio|default:"Laboratorio sin especificar" }}{% if mark.costo != None %} · Costo $ {{ mark.costo|floatformat:2 }}{% endif %}
+        {% if item.margen_lab != None %} · Margen sobre precio $ {{ item.margen_lab|floatformat:2 }}{% endif %}</small>
+        {% endif %}
+    </div>
+    {% if sonrisar_manager %}
+    <details class="lab-edit">
+        <summary>{% if mark.pagada %}Editar pago{% else %}Marcar como pagada al laboratorio{% endif %}</summary>
+        <form method="post" action="{% url 'mark_lab' item.pk %}" class="lab-form">
+            {% csrf_token %}
+            <input type="hidden" name="version" value="{{ mark.pk|default:'0'|unlocalize }}">
+            <input type="hidden" name="filtro" value="{{ filtro }}">
+            <div class="lab-fields">
+                <label>Laboratorio<input class="form-control" name="laboratorio" maxlength="120" value="{{ mark.laboratorio|default:'' }}"></label>
+                <label>Costo en $<input class="form-control" type="number" min="0" step="0.01" name="costo" value="{{ mark.costo|default_if_none:''|unlocalize }}"></label>
+                <label>Fecha efectiva de pago<input required class="form-control" name="fecha_pago" type="date" max="{{ hoy_lab }}" value="{% if mark.pagada %}{{ mark.fecha_pago|date:'Y-m-d' }}{% else %}{{ hoy_lab }}{% endif %}"></label>
+            </div>
+            <small>Solo registra el pago al laboratorio. No modifica caja ni el saldo del paciente.</small>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                {% if mark.pagada %}
+                <button class="btn btn-success" name="accion" value="editar">Guardar cambios</button>
+                <button class="btn btn-outline-secondary" name="accion" value="deshacer" formnovalidate onclick="return confirm('¿Retirar la marca de pago y dejar el trabajo sin marcar?')">Deshacer marca</button>
+                {% else %}
+                <button class="btn btn-success" name="accion" value="pagar" onclick="return confirm('¿Confirmás que ya pagaste al laboratorio en la fecha elegida?')">Confirmar pago</button>
+                <button class="btn btn-outline-secondary" name="accion" value="pendiente" formnovalidate>Guardar como pendiente sin fecha de pago</button>
+                {% endif %}
+            </div>
+        </form>
+    </details>
+    {% endif %}
+</div>
+{% endwith %}
