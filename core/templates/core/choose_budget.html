@@ -2,7 +2,7 @@
 {% block content %}
 <form method="post" style="max-width:630px;margin:36px auto;padding:26px;border:1px solid #cce2df;border-radius:18px">
 {% csrf_token %}
-<h3 style="color:#10716b">Cobrar · {{ visit.paciente }}</h3>
+<h3 style="color:#107c76">Cobrar · {{ visit.paciente }}</h3>
 <p>{{ visit.fecha }} · {{ visit.motivo }}</p>
 <p>Elegí dónde registrar el pago completo. Si pagás por otro trabajo, elegí «Sin presupuesto».</p>
 {% for b in budgets %}
