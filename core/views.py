@@ -3446,6 +3446,13 @@ def _obtener_contexto_financiero_citas(citas_dia, fecha):
     return contextos
 
 
+def _monto_pendiente_agrupable(monto_total, pago_cita, deuda_cita):
+    """El cobro agrupado se registra por cita, no por toda la deuda histórica."""
+    cero = Decimal("0")
+    pendiente_propio = max(cero, monto_total - max(cero, pago_cita))
+    return min(pendiente_propio, max(cero, deuda_cita))
+
+
 def _armar_cita_agenda_rapida(cita, contextos_financieros):
     contexto_financiero = contextos_financieros.get(cita.id, {})
 
@@ -3536,6 +3543,7 @@ def _armar_cita_agenda_rapida(cita, contextos_financieros):
         "monto_total": monto_total,
         "total_cobrable_paciente": monto_total,
         "debe": deuda_cita,
+        "monto_agrupable": _monto_pendiente_agrupable(monto_total, pago_cita, deuda_cita),
         "deuda_cita": deuda_cita,
         "deuda_total_paciente": deuda_cita,
         "saldo_a_favor": saldo_a_favor_restante,

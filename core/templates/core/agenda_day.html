@@ -420,11 +420,11 @@
                                                    class="btn btn-sm btn-outline-primary js-cobrar-cita-agenda">
                                                     Cobrar
                                                 </a>
-                                                {% if cita.debe > 0 %}
-                                                    <label class="btn btn-sm btn-outline-secondary">
+                                                {% if cita.monto_agrupable > 0 and cita.estado_slug != "no_asistio" and cita.estado_slug != "cancelado" and cita.estado_slug != "sin_respuesta" %}
+                                                    <label class="btn btn-sm btn-outline-secondary" title="Importe pendiente de esta cita: ${{ cita.monto_agrupable|floatformat:2 }}">
                                                         <input type="checkbox" name="cita" form="cobro-agrupado-agenda"
-                                                               value="{{ cita.id }}:{{ cita.debe|unlocalize }}">
-                                                        Agrupar
+                                                               value="{{ cita.id }}:{{ cita.monto_agrupable|unlocalize }}">
+                                                        Agrupar{% if cita.monto_agrupable != cita.debe %} (${{ cita.monto_agrupable|floatformat:2 }}){% endif %}
                                                     </label>
                                                 {% endif %}
                                             {% endif %}
@@ -697,11 +697,11 @@
                                                    class="btn btn-sm btn-outline-primary js-cobrar-cita-agenda">
                                                     Cobrar
                                                 </a>
-                                                {% if cita.debe > 0 %}
-                                                    <label class="btn btn-sm btn-outline-secondary">
+                                                {% if cita.monto_agrupable > 0 and cita.estado_slug != "no_asistio" and cita.estado_slug != "cancelado" and cita.estado_slug != "sin_respuesta" %}
+                                                    <label class="btn btn-sm btn-outline-secondary" title="Importe pendiente de esta cita: ${{ cita.monto_agrupable|floatformat:2 }}">
                                                         <input type="checkbox" name="cita" form="cobro-agrupado-agenda"
-                                                               value="{{ cita.id }}:{{ cita.debe|unlocalize }}">
-                                                        Agrupar
+                                                               value="{{ cita.id }}:{{ cita.monto_agrupable|unlocalize }}">
+                                                        Agrupar{% if cita.monto_agrupable != cita.debe %} (${{ cita.monto_agrupable|floatformat:2 }}){% endif %}
                                                     </label>
                                                 {% endif %}
                                             {% endif %}
@@ -1706,6 +1706,6 @@ document.addEventListener("DOMContentLoaded", () => {
         update();
     })();
 </script>
-<script src="{% static 'core/js/agenda_live.js' %}?v=2"></script>
+<script src="{% static 'core/js/agenda_live.js' %}?v=3"></script>
 
 {% endblock %}

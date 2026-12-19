@@ -33,13 +33,15 @@
     function editing() {
         const active = document.activeElement;
         if (active && active.matches('input, textarea, select, [contenteditable="true"]')) return true;
+        // Never discard a grouped-payment selection during an automatic refresh.
+        if (document.querySelector('input[name="cita"][form="cobro-agrupado-agenda"]:checked')) return true;
         // Preserve search text/results even after moving focus to another control.
         const query = document.getElementById('agendaPatientQuery');
         if (query && query.value.trim()) return true;
         return Boolean(document.querySelector('.modal.show, .offcanvas.show, .dropdown-menu.show'));
     }
     function blocked() {
-        return writes > 0 || dragging || editing() || Boolean(root.querySelector('button:disabled:not([data-live-refresh]), .dragging'));
+        return writes > 0 || dragging || editing() || Boolean(root.querySelector('button:disabled:not([data-live-refresh]):not(.agenda-day-group-payment-button), .dragging'));
     }
     function say(text, showButton = false) {
         message.textContent = text;
