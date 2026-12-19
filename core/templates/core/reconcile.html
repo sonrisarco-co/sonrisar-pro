@@ -8,7 +8,7 @@
 .rc button{padding:11px 18px;background:#08746d;color:white;border:0;border-radius:9px}
 </style>
 <main class="rc">
-<a href="{% url 'patient_finances' patient.pk %}">← Finanzas</a>
+<a class="sr-back" href="{% url 'patient_finances' patient.pk %}">← Finanzas</a>
 <h2>{{ patient }} · Pagos y sustituciones</h2>
 {% if error %}<p role="alert" style="color:#ae2632">{{ error }}</p>{% endif %}
 {% for h in history %}<article>{{ h.creado }} · {{ h.usuario }} · {{ h.item.concepto }} → cita {{ h.destino.fecha }}<br>

@@ -2,7 +2,6 @@ from django.shortcuts import render, redirect, get_object_or_404
 from .scheduling import minutos, se_cruzan, reservar_grilla, validar_reserva, bloquear_agenda_fecha
 from datetime import date, time, timedelta, datetime
 import requests
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from django.utils.text import slugify
 
 import calendar
@@ -2394,75 +2393,11 @@ def protesis_list(request):
     laboratorio = sum(1 for item in todas if item.estado == "laboratorio")
     prueba = sum(1 for item in todas if item.estado == "prueba")
 
-    cobros_base_url = getattr(
-        settings,
-        "SONRISAR_COBROS_BASE_URL",
-        "http://127.0.0.1:8001",
-    ).rstrip("/")
-    cobros_api_path = getattr(
-        settings,
-        "SONRISAR_COBROS_API_PROTESIS_PATH",
-        "/pagos/api/por-protesis/",
-    )
+    from activity.middleware import manager
+    from .lab_payments import select_deliveries, today
+    protesis = select_deliveries(todas, filtro)
 
-    def consultar_pago(item):
-        cache_key = f"protesis_pago_resumen_{item.id}"
-        guardado = cache.get(cache_key)
-        if guardado is not None:
-            return item.id, guardado
-
-        total_pagado = Decimal("0.00")
-        try:
-            response = requests.get(
-                f"{cobros_base_url}{cobros_api_path}",
-                params={"protesis_id": item.id},
-                timeout=1.5,
-            )
-            response.raise_for_status()
-            data = response.json()
-            if data.get("ok"):
-                total_pagado = _decimal_seguro(data.get("total_pagado", 0))
-        except Exception:
-            # La página de Prótesis no debe quedar bloqueada si Cobros está apagado.
-            total_pagado = Decimal("0.00")
-
-        resultado = {"total_pagado": total_pagado}
-        cache.set(cache_key, resultado, 30)
-        return item.id, resultado
-
-    pagos_por_id = {}
-    if todas:
-        # Las consultas se realizan simultáneamente. Si Cobros no responde,
-        # la espera máxima ronda 1,5 segundos y no 1,5 segundos por prótesis.
-        trabajadores = min(8, len(todas))
-        with ThreadPoolExecutor(max_workers=trabajadores) as executor:
-            futuros = [executor.submit(consultar_pago, item) for item in todas]
-            for futuro in as_completed(futuros):
-                try:
-                    item_id, resumen = futuro.result()
-                    pagos_por_id[item_id] = resumen
-                except Exception:
-                    pass
-
-    pendientes_pago = 0
-
-    for item in todas:
-        total_pagado = pagos_por_id.get(
-            item.id,
-            {"total_pagado": Decimal("0.00")},
-        )["total_pagado"]
-
-        monto_total = item.monto_total or Decimal("0.00")
-        saldo = monto_total - total_pagado
-        if saldo < Decimal("0.00"):
-            saldo = Decimal("0.00")
-
-        item.total_pagado_mostrado = total_pagado
-        item.saldo_mostrado = saldo
-
-        if saldo > Decimal("0.00"):
-            pendientes_pago += 1
-
+    for item in protesis:
         trabajo_mostrado = (item.trabajo or "").strip()
         if not trabajo_mostrado:
             ordenes = list(item.ordenes_laboratorio.all())
@@ -2470,10 +2405,6 @@ def protesis_list(request):
                 ultima_orden = max(ordenes, key=lambda orden: orden.id or 0)
                 trabajo_mostrado = ultima_orden.resumen_trabajo
         item.trabajo_mostrado = trabajo_mostrado
-
-    from activity.middleware import manager
-    from .lab_payments import select_deliveries, today
-    protesis = select_deliveries(todas, filtro)
 
     return render(
         request,
@@ -2486,7 +2417,7 @@ def protesis_list(request):
             "activas": activas,
             "laboratorio": laboratorio,
             "prueba": prueba,
-            "pendientes_pago": pendientes_pago,
+            "balance_ids": [item.pk for item in todas],
             "estados_protesis": Prosthesis._meta.get_field("estado").choices,
             "etapas_protesis": Prosthesis._meta.get_field("etapa").choices,
         },

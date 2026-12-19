@@ -1,0 +1,42 @@
+<script>
+(() => {
+    const counter = document.getElementById('balanceCount');
+    const warning = document.getElementById('balanceWarning');
+    const ids = JSON.parse(document.getElementById('balanceIds').textContent);
+    const visible = Array.from(document.querySelectorAll('.protesis-card[id^="protesis-"]'), card => Number(card.id.slice(9)));
+    const order = [...new Set([...visible, ...ids])];
+    const money = new Intl.NumberFormat('es-UY', {style:'currency', currency:'UYU', minimumFractionDigits:0, maximumFractionDigits:2});
+    const checked = new Map();
+    async function load() {
+        warning.hidden = true;
+        counter.textContent = '…';
+        const queue = order.filter(id => !checked.has(id));
+        for (let pos = 0; pos < queue.length; pos += 8) {
+            const batch = queue.slice(pos, pos + 8);
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 7500);
+            let rows = {};
+            try {
+                const res = await fetch(counter.dataset.url + '?ids=' + batch.join(','), {signal: controller.signal, cache:'no-store'});
+                if (res.ok) rows = (await res.json()).rows || {};
+            } catch {} finally { clearTimeout(timer); }
+            for (const id of batch) {
+                const row = rows[id];
+                const card = document.getElementById('protesis-' + id);
+                if (row) checked.set(id, Number(row.balance) > 0);
+                if (!card) continue;
+                const balance = card.querySelector('[data-balance]');
+                card.querySelector('[data-paid]').textContent = row ? money.format(row.paid) : 'Sin verificar';
+                balance.textContent = !row ? 'Sin verificar' : Number(row.balance) ? money.format(row.balance) : '✓ Paga';
+                balance.className = !row ? 'text-muted' : Number(row.balance) ? 'saldo-debe' : 'saldo-pago';
+            }
+        }
+        const complete = checked.size === order.length;
+        counter.textContent = complete ? [...checked.values()].filter(Boolean).length : '—';
+        warning.hidden = complete;
+    }
+    warning.querySelector('button').addEventListener('click', load);
+    window.addEventListener('pageshow', e => { if (e.persisted) { checked.clear(); load(); } });
+    load();
+})();
+</script>

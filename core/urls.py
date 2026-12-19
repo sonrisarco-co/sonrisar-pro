@@ -11,7 +11,7 @@ from . import views
 
 from . import views_tratamientos, comisiones_geisha, birthdays, debt_views
 
-from . import reconciliation, agenda_links, lab_payments
+from . import reconciliation, agenda_links, lab_payments, prosthesis_balances
 
 urlpatterns = [
     path("protesis/importes/<int:patient_id>/", agenda_links.prices, name="prosthesis_prices"),
@@ -284,6 +284,7 @@ urlpatterns = [
 
     path("protesis/informe-laboratorio/", lab_payments.report, name="lab_report"),
     path("protesis/<int:id>/pago-laboratorio/", lab_payments.mark_lab, name="mark_lab"),
+    path("protesis/saldos/", prosthesis_balances.balances, name="prosthesis_balances"),
     path("protesis/", views.protesis_list, name="protesis_list"),
     path("protesis/informe-activas/", views.protesis_activas_informe, name="protesis_activas_informe"),
     path("protesis/<int:id>/cambiar-estado/", views.protesis_cambiar_estado, name="protesis_cambiar_estado"),
