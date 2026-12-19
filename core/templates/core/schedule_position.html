@@ -1,0 +1,87 @@
+<script>
+(() => {
+    const calendar = !!document.querySelector('.agenda-pro-fullbleed');
+    const key = calendar ? 'sonrisarCalendarPosition' : 'agendaDiaPosicionAntesDeEditar';
+    const current = () => location.pathname + location.search;
+    const grid = () => document.querySelector('.agenda-pro-scroll-x');
+    const clear = () => { try { sessionStorage.removeItem(key); } catch {} };
+    function save(element, post = false) {
+        const row = element.closest('[id^="hora-"], .deudor-card');
+        try {
+            sessionStorage.setItem(key, JSON.stringify({
+                url: current(), x: window.scrollX, y: window.scrollY,
+                left: grid()?.scrollLeft || 0, top: grid()?.scrollTop || 0,
+                target: row?.id || '', offset: row?.getBoundingClientRect().top,
+                guardadoEn: Date.now(), post
+            }));
+            return true;
+        } catch { return false; }
+    }
+    window.saveSchedulePosition = save;
+    document.addEventListener('click', event => {
+        const link = event.target.closest('a[href]');
+        if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey ||
+            event.altKey || link.target === '_blank' || event.defaultPrevented) return;
+        const dest = new URL(link.href, location.href);
+        if (dest.origin !== location.origin || !dest.searchParams.has('next')) return;
+        const back = new URL(dest.searchParams.get('next'), location.href);
+        if (back.origin !== location.origin || back.pathname !== location.pathname) return;
+        if (!save(link)) return;
+        if (calendar) {
+            dest.searchParams.set('next', current() + '#agenda-origen');
+            dest.searchParams.delete('volver_hora');
+            link.href = dest.href;
+        }
+    }, true);
+    document.addEventListener('submit', event => {
+        if (event.target.method === 'post' && !event.defaultPrevented) save(event.target, true);
+    });
+    function restore() {
+        let saved;
+        try { saved = JSON.parse(sessionStorage.getItem(key)); } catch { clear(); return; }
+        if (!saved) return;
+        clear();
+        if (!Number.isFinite(saved.guardadoEn) || Date.now() - saved.guardadoEn > 7200000) return;
+        if (saved.url !== current()) {
+            if (saved.post && calendar) {
+                const back = new URL(saved.url, location.origin);
+                if (back.origin === location.origin && back.pathname === location.pathname && !saved.redirected) {
+                    sessionStorage.setItem(key, JSON.stringify({...saved, redirected:true}));
+                    location.replace(back.href);
+                }
+            }
+            return;
+        }
+        if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+        if (/^#(agenda-origen|hora-\d{4}|cita-\d+|deuda-cita-\d+)$/.test(location.hash))
+            history.replaceState(history.state, '', current());
+        let interrupted = false;
+        const stop = () => { interrupted = true; };
+        const events = ['wheel','touchstart','pointerdown','keydown'];
+        events.forEach(name => window.addEventListener(name, stop, {passive:true}));
+        const place = () => {
+            if (interrupted) return;
+            const table = grid();
+            if (table) {
+                table.scrollLeft = saved.left || 0;
+                table.scrollTop = saved.top || 0;
+            }
+            const row = saved.target && document.getElementById(saved.target);
+            const y = row && Number.isFinite(saved.offset)
+                ? scrollY + row.getBoundingClientRect().top - saved.offset : saved.y;
+            window.scrollTo({left:saved.x || 0, top:Math.max(0,y || 0), behavior:'instant'});
+        };
+        requestAnimationFrame(place);
+        const finish = () => Promise.resolve(document.fonts?.ready).then(() =>
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                place();
+                events.forEach(name => window.removeEventListener(name, stop));
+                if ('scrollRestoration' in history) history.scrollRestoration = 'auto';
+            })));
+        if (document.readyState === 'complete') finish();
+        else window.addEventListener('load', finish, {once:true});
+    }
+    restore();
+    window.addEventListener('pageshow', event => { if (event.persisted) restore(); });
+})();
+</script>
