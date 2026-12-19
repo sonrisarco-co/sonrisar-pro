@@ -2386,7 +2386,7 @@ def protesis_list(request):
     todas = list(
         Prosthesis.objects
         .select_related("paciente", "replacement")
-        .prefetch_related("ordenes_laboratorio")
+        .prefetch_related("ordenes_laboratorio", "marcas_laboratorio")
         .order_by("-fecha_inicio", "-id")
     )
 
@@ -2471,17 +2471,15 @@ def protesis_list(request):
                 trabajo_mostrado = ultima_orden.resumen_trabajo
         item.trabajo_mostrado = trabajo_mostrado
 
-    if filtro == "activas":
-        protesis = [item for item in todas if item.estado != "entregada"]
-    elif filtro == "entregadas":
-        protesis = [item for item in todas if item.estado == "entregada"]
-    else:
-        protesis = todas
+    from activity.middleware import manager
+    from .lab_payments import select_deliveries
+    protesis = select_deliveries(todas, filtro)
 
     return render(
         request,
         "core/protesis_list.html",
         {
+            "sonrisar_manager": manager(request.user),
             "protesis": protesis,
             "filtro": filtro,
             "activas": activas,
@@ -2507,7 +2505,7 @@ def protesis_cambiar_estado(request, id):
         messages.error(request, "Estado de prótesis no válido.")
 
     filtro = request.POST.get("filtro", "activas")
-    if filtro not in {"activas", "entregadas", "todas"}:
+    if filtro not in {"activas", "entregadas", "todas", "lab_sin_marcar", "lab_pagadas"}:
         filtro = "activas"
     return redirect(f"{reverse('protesis_list')}?{urlencode({'filtro': filtro})}")
 
@@ -2526,7 +2524,7 @@ def protesis_cambiar_etapa(request, id):
         messages.error(request, "Etapa de prótesis no válida.")
 
     filtro = request.POST.get("filtro", "activas")
-    if filtro not in {"activas", "entregadas", "todas"}:
+    if filtro not in {"activas", "entregadas", "todas", "lab_sin_marcar", "lab_pagadas"}:
         filtro = "activas"
     return redirect(f"{reverse('protesis_list')}?{urlencode({'filtro': filtro})}")
 
