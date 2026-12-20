@@ -6,11 +6,15 @@
     const message = status.querySelector('[data-live-message]');
     const refresh = status.querySelector('[data-live-refresh]');
     const root = document.querySelector('.agenda-day-fullbleed');
+    if (!root || !message || !refresh) return;
     const baseline = status.dataset.revision;
-    const interval = 8000;
+    const interval = 3000;
+    const idleDelay = 1500;
+    const positionKey = "sonrisarAgendaLivePosition";
     const loadedAt = Date.now();
     let lastInteraction = Date.now();
     let writes = 0;
+    let submitting = false;
     let dragging = false;
     let pending = false;
     let stopped = false;
@@ -32,22 +36,24 @@
 
     function editing() {
         const active = document.activeElement;
-        if (active && active.matches('input, textarea, select, [contenteditable="true"]')) return true;
+        if (active && active.id !== 'agendaPatientQuery' && active.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]')) return true;
         // Never discard a grouped-payment selection during an automatic refresh.
         if (document.querySelector('input[name="cita"][form="cobro-agrupado-agenda"]:checked')) return true;
-        // Preserve search text/results even after moving focus to another control.
+        // Protect open search results. A closed search is not an edit; its
+        // text is restored alongside the position after a safe refresh.
         const query = document.getElementById('agendaPatientQuery');
-        if (query && query.value.trim()) return true;
-        return Boolean(document.querySelector('.modal.show, .offcanvas.show, .dropdown-menu.show'));
+        if (query && query.getAttribute('aria-expanded') === 'true') return true;
+        return Boolean(document.querySelector('.modal.show, .offcanvas.show, .dropdown-menu.show, dialog[open], .select2-container--open'));
     }
     function blocked() {
-        return writes > 0 || dragging || editing() || Boolean(root.querySelector('button:disabled:not([data-live-refresh]):not(.agenda-day-group-payment-button), .dragging'));
+        return submitting || writes > 0 || dragging || editing() || Boolean(root.querySelector('[aria-busy="true"], .dragging'));
     }
     function say(text, showButton = false) {
-        message.textContent = text;
+        const changed = message.textContent !== text || refresh.hidden === showButton;
+        if (message.textContent !== text) message.textContent = text;
         refresh.hidden = !showButton;
         refresh.disabled = blocked();
-        window.dispatchEvent?.(new Event("resize"));
+        if (changed) window.dispatchEvent(new Event("resize"));
     }
     function savePosition() {
         const navigation = document.getElementById('agendaDayStickyNavigation');
@@ -57,8 +63,9 @@
             return bounds.bottom > edge && bounds.top < window.innerHeight;
         });
         try {
-            sessionStorage.setItem('agendaDiaPosicionAntesDeEditar', JSON.stringify({
+            sessionStorage.setItem(positionKey, JSON.stringify({
                 url: location.pathname + location.search,
+                query: document.getElementById('agendaPatientQuery')?.value || '',
                 x: window.scrollX, y: window.scrollY,
                 target: anchor ? anchor.id : '',
                 offset: anchor ? anchor.getBoundingClientRect().top : 0,
@@ -69,9 +76,34 @@
             return false;
         }
     }
+    function restorePosition() {
+        let saved;
+        try {
+            saved = JSON.parse(sessionStorage.getItem(positionKey));
+            if (!saved || saved.url !== location.pathname + location.search) return;
+            sessionStorage.removeItem(positionKey);
+        } catch (_) { return; }
+        if (!Number.isFinite(saved.guardadoEn) || Date.now() - saved.guardadoEn > 120000) return;
+        const query = document.getElementById('agendaPatientQuery');
+        if (query && !query.value && typeof saved.query === 'string') query.value = saved.query;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            const anchor = saved.target && document.getElementById(saved.target);
+            const y = anchor && Number.isFinite(saved.offset)
+                ? window.scrollY + anchor.getBoundingClientRect().top - saved.offset : saved.y;
+            window.scrollTo(Number.isFinite(saved.x) ? saved.x : 0, Number.isFinite(y) ? Math.max(0, y) : 0);
+        }));
+    }
+    if (document.readyState === 'complete') restorePosition();
+    else window.addEventListener('load', restorePosition, {once: true});
+    document.addEventListener('submit', event => {
+        if (event.target.id === 'agendaPatientSearch') return;
+        submitting = true;
+        setTimeout(() => { if (event.defaultPrevented) submitting = false; }, 0);
+    }, true);
+
     function apply(manual = false) {
         if (reloading || stopped || !pending || blocked()) return false;
-        if (!manual && Date.now() - lastInteraction < 4000) return false;
+        if (!manual && Date.now() - lastInteraction < idleDelay) return false;
         // Avoid scroll jumps if the browser has disabled session storage.
         if (!savePosition() && !manual) {
             say('Hay cambios nuevos. Pulsá Actualizar ahora para verlos.', true);
@@ -146,5 +178,5 @@
     window.addEventListener('pageshow', event => {
         if (event.persisted) { lastInteraction = Date.now(); check(); }
     });
-    schedule();
+    check();
 })();

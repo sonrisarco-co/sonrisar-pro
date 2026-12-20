@@ -213,6 +213,8 @@
                 if (!updated) throw Error();
                 results.replaceChildren(...updated.childNodes);
                 history.replaceState(history.state, "", url);
+                // The AJAX filter is now applied. It is not an unsaved edit.
+                input.defaultValue = input.value;
                 results.hidden = false;
                 notice.textContent = "";
             } catch (error) {
@@ -227,6 +229,6 @@
     });
 })();
 </script>
-<script src="{% static 'core/js/list_live.js' %}?v=2"></script>
+<script src="{% static 'core/js/list_live.js' %}?v=3"></script>
 
 {% endblock %}

@@ -309,3 +309,22 @@ class SystemLiveTests(TestCase):
         response=other.post(f'/protesis/{work.pk}/cambiar-estado/',{'estado':'prueba'})
         self.assertEqual(response.status_code,302)
         self.assertNotEqual(before,self.client.get(self.url,{'seccion':'protesis'}).json()['revision'])
+
+
+class CrossModuleLiveTests(TestCase):
+    def test_patient_and_financial_screens_detect_related_module_changes(self):
+        from .system_live import revision
+        from .live import agenda_revision
+        for scope, section in (
+            ('pacientes', 'Prótesis'), ('pacientes', 'Odontograma'),
+            ('pacientes', 'Rayos X / Fotografías'),
+            ('pagos', 'Transferencias entre pacientes'),
+            ('presupuestos', 'Ítems de presupuesto'),
+            ('clinica', 'Pagos en Pro'), ('cumpleanos', 'Cumpleaños'),
+        ):
+            before = revision(scope)
+            Activity.objects.create(username='otro', action='Modificó', section=section)
+            self.assertNotEqual(before, revision(scope), scope)
+        before = agenda_revision()
+        Activity.objects.create(username='otro', action='Modificó', section='Transferencias entre pacientes')
+        self.assertNotEqual(before, agenda_revision())

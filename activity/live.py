@@ -6,7 +6,8 @@ from .models import Activity
 AGENDA_SECTIONS = (
     'Cumpleaños', 'Pacientes', 'Procedimientos', 'Agenda', 'Bloqueos de agenda', 'Recordatorios',
     'Presupuestos', 'Ítems de presupuesto', 'Pagos de presupuesto',
-    'Ajustes de presupuesto', 'Transferencias de saldo', 'Pagos en Pro',
+    'Ajustes de presupuesto', 'Transferencias de saldo', 'Transferencias entre pacientes',
+    'Pagos en Pro', 'Prótesis', 'Laboratorio',
     'Historia clínica', 'Avisos clínicos',
 )
 def agenda_revision():

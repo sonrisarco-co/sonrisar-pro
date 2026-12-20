@@ -3,18 +3,32 @@ from django.db.models import Count, Max
 from .models import Activity
 from .live import AGENDA_SECTIONS
 
+# A screen may display values from several modules (e.g. the patient card
+# includes clinical history, appointments, prostheses and financial balances).
+PAYMENT_SECTIONS = (
+    'Presupuestos', 'Ítems de presupuesto', 'Pagos de presupuesto',
+    'Ajustes de presupuesto', 'Transferencias de saldo',
+    'Transferencias entre pacientes', 'Pagos en Pro',
+)
+PATIENT_SECTIONS = (
+    'Pacientes', 'Agenda', 'Historia clínica', 'Avisos clínicos',
+    'Odontograma', 'Rayos X / Fotografías', 'Prótesis', 'Laboratorio',
+    'Procedimientos', 'Tratamientos de Geisha',
+) + PAYMENT_SECTIONS
+
 SCOPES = {
     'agenda': AGENDA_SECTIONS,
-    'pacientes': ('Pacientes', 'Agenda', 'Historia clínica', 'Avisos clínicos'),
-    'clinica': ('Pacientes', 'Historia clínica', 'Avisos clínicos', 'Agenda'),
+    'pacientes': PATIENT_SECTIONS,
+    'clinica': ('Pacientes', 'Historia clínica', 'Avisos clínicos', 'Agenda', 'Odontograma', 'Rayos X / Fotografías') + PAYMENT_SECTIONS,
     'odontograma': ('Pacientes', 'Odontograma'),
-    'presupuestos': ('Pacientes', 'Presupuestos', 'Ítems de presupuesto', 'Pagos de presupuesto', 'Ajustes de presupuesto', 'Transferencias de saldo', 'Pagos en Pro'),
-    'pagos': ('Pacientes', 'Agenda', 'Presupuestos', 'Pagos de presupuesto', 'Ajustes de presupuesto', 'Transferencias de saldo', 'Pagos en Pro'),
-    'protesis': ('Pacientes', 'Prótesis', 'Laboratorio', 'Pagos en Pro'),
-    'comisiones_geisha': ('Comisiones de Geisha', 'Tratamientos de Geisha', 'Agenda', 'Pacientes'),
-    'tratamientos_geisha': ('Tratamientos de Geisha', 'Agenda', 'Pacientes', 'Procedimientos'),
+    'presupuestos': ('Pacientes', 'Agenda', 'Procedimientos') + PAYMENT_SECTIONS,
+    'pagos': ('Pacientes', 'Agenda', 'Procedimientos', 'Prótesis') + PAYMENT_SECTIONS,
+    'protesis': ('Pacientes', 'Prótesis', 'Laboratorio', 'Agenda') + PAYMENT_SECTIONS,
+    'comisiones_geisha': ('Comisiones de Geisha', 'Tratamientos de Geisha', 'Agenda', 'Pacientes') + PAYMENT_SECTIONS,
+    'tratamientos_geisha': ('Tratamientos de Geisha', 'Comisiones de Geisha', 'Agenda', 'Pacientes', 'Procedimientos') + PAYMENT_SECTIONS,
     'inventario': ('Inventario', 'Movimientos de inventario'),
     'imagenes': ('Pacientes', 'Rayos X / Fotografías'),
+    'cumpleanos': ('Pacientes', 'Cumpleaños'),
     'general': None,
     'actividad': None,
 }
@@ -27,11 +41,12 @@ for scope, names in {
     'pacientes': ('patient_detail', 'patient_finances', 'patient_appointments', 'pacientes_inactivos'),
     'clinica': ('clinical_record_search', 'clinical_records_list', 'clinical_record_detail'),
     'presupuestos': ('budgets_list', 'budget_detail', 'patient_budgets'),
-    'pagos': ('payments_list', 'deudores_general'),
-    'protesis': ('protesis_list', 'protesis_detail', 'protesis_activas_informe', 'orden_laboratorio_detalle'),
+    'pagos': ('payments_list', 'deudores_general', 'deudor_sesiones'),
+    'protesis': ('protesis_list', 'protesis_detail', 'protesis_activas_informe', 'orden_laboratorio_detalle', 'lab_report', 'prosthesis_balances'),
     'inventario': ('inventory_list', 'inventory_history', 'inventory_shopping_list'),
     'imagenes': ('rayos_x_list',),
     'tratamientos_geisha': ('tratamientos_geisha',),
+    'cumpleanos': ('birthdays',),
     'actividad': ('activity_daily',),
 }.items():
     for name in names:
@@ -51,7 +66,7 @@ for scope, names in {
     for name in names:
         VIEWS[name] = {'scope': scope, 'manual': True}
 
-FINANCIAL_VIEWS = {'comisiones_geisha', 'comision_geisha_detalle', 'home', 'agenda_pro', 'agenda_week', 'agenda_month', 'agenda_calendar', 'patient_finances', 'patient_detail', 'patient_appointments', 'deudores_general', 'protesis_list', 'protesis_detail', 'budgets_list', 'budget_detail', 'patient_budgets', 'payments_list'}
+FINANCIAL_VIEWS = {'comisiones_geisha', 'comision_geisha_detalle', 'home', 'agenda_pro', 'agenda_week', 'agenda_month', 'agenda_calendar', 'patient_finances', 'patient_detail', 'patient_appointments', 'deudores_general', 'protesis_list', 'protesis_detail', 'budgets_list', 'budget_detail', 'patient_budgets', 'payments_list', 'clinical_records_list', 'clinical_record_detail', 'deudor_sesiones', 'prosthesis_balances'}
 
 def revision(scope):
     records = Activity.objects.all()
