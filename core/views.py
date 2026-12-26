@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from .whatsapp_phone import normalizar_telefono_whatsapp
 from .scheduling import en_descanso, fecha_uruguay, minutos, se_cruzan, reservar_grilla, validar_reserva, bloquear_agenda_fecha
 from datetime import date, time, timedelta, datetime
 import requests
@@ -4685,56 +4686,6 @@ def agenda(request):
 # 📲 WHATSAPP (recordatorios)
 # =============================
 
-def _normalizar_telefono_uy(telefono):
-    """
-    Limpia el teléfono y lo deja listo para WhatsApp.
-
-    Uruguay:
-    092706293 -> 59892706293
-    59892706293 -> 59892706293
-
-    Argentina:
-    1123456789 -> 5491123456789
-    5491123456789 -> 5491123456789
-    +54 9 11 2345 6789 -> 5491123456789
-    """
-
-    telefono_num = "".join(c for c in str(telefono or "") if c.isdigit())
-
-    if not telefono_num:
-        return ""
-
-    # Uruguay ya completo
-    if telefono_num.startswith("598"):
-        return telefono_num
-
-    # Argentina ya completo para WhatsApp
-    if telefono_num.startswith("549"):
-        return telefono_num
-
-    # Argentina escrito como 54 + número celular sin el 9
-    # Ej: 541123456789 -> 5491123456789
-    if telefono_num.startswith("54") and not telefono_num.startswith("549"):
-        return "549" + telefono_num[2:]
-
-    # Argentina celular CABA/Buenos Aires sin código país
-    # Ej: 1123456789 -> 5491123456789
-    if telefono_num.startswith("11") and len(telefono_num) == 10:
-        return "549" + telefono_num
-
-    # Uruguay con 0 adelante
-    # Ej: 099123456 -> 99123456
-    if telefono_num.startswith("0"):
-        telefono_num = telefono_num[1:]
-
-    # Uruguay sin código país
-    # Ej: 99123456 -> 59899123456
-    if telefono_num and not telefono_num.startswith("598"):
-        telefono_num = "598" + telefono_num
-
-    return telefono_num
-
-
 def _mensaje_recordatorio(cita, tipo_recordatorio="24h"):
     paciente = cita.paciente
     nombre = paciente.nombre
@@ -4831,10 +4782,10 @@ def siguiente_recordatorio(request):
     )
 
     paciente = cita.paciente
-    telefono_num = _normalizar_telefono_uy(paciente.telefono)
+    telefono_num = normalizar_telefono_whatsapp(paciente.telefono)
 
     if not telefono_num:
-        messages.warning(request, f"El paciente {paciente} no tiene teléfono cargado. Se salta.")
+        messages.warning(request, f"El paciente {paciente} no tiene un teléfono válido para WhatsApp. Revisá el número y el prefijo internacional (+ o 00). Se salta.")
         lista.pop(0)
         request.session["recordatorios_lista"] = lista
         return redirect("siguiente_recordatorio")
@@ -4878,10 +4829,10 @@ def cita_recordatorio(request, id):
         tipo = "24h"
 
     paciente = cita.paciente
-    telefono_num = _normalizar_telefono_uy(paciente.telefono)
+    telefono_num = normalizar_telefono_whatsapp(paciente.telefono)
 
     if not telefono_num:
-        messages.warning(request, "Este paciente no tiene teléfono cargado.")
+        messages.warning(request, "Este paciente no tiene un teléfono válido para WhatsApp. Revisá el número y el prefijo internacional (+ o 00).")
         return redirect("whatsapp_reminders")
 
     mensaje = _mensaje_recordatorio(cita, tipo)
@@ -4929,10 +4880,10 @@ def whatsapp_paciente(request, id):
     )
 
     paciente = cita.paciente
-    telefono_num = _normalizar_telefono_uy(paciente.telefono)
+    telefono_num = normalizar_telefono_whatsapp(paciente.telefono)
 
     if not telefono_num:
-        messages.warning(request, "Este paciente no tiene teléfono cargado.")
+        messages.warning(request, "Este paciente no tiene un teléfono válido para WhatsApp. Revisá el número y el prefijo internacional (+ o 00).")
         return redirect("whatsapp_reminders")
 
     mensaje = _mensaje_recordatorio(cita, "24h")
