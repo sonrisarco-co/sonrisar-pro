@@ -667,7 +667,7 @@
 
             {% with numero_whatsapp=paciente.telefono|telefono_whatsapp %}
                 {% if numero_whatsapp %}
-                    <a href="https://wa.me/{{ numero_whatsapp }}" target="_blank" rel="noopener noreferrer" class="modulo-link">
+                    <a href="https://web.whatsapp.com/send?phone={{ numero_whatsapp }}" target="sonrisar_whatsapp" class="modulo-link">
                         <span class="modulo-icono">💬</span>
                         <span class="modulo-titulo">WhatsApp</span>
                         <span class="modulo-subtitulo">Abrir un mensaje para el paciente.</span>

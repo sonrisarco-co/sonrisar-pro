@@ -18,7 +18,7 @@ class WhatsAppContactLinksTests(TestCase):
         )
         root = Path(__file__).parent / "templates" / "core"
         templates = (
-            ("patient_detail.html", "https://wa.me/"),
+            ("patient_detail.html", "https://web.whatsapp.com/send?phone="),
             ("pacientes_inactivos.html", "https://web.whatsapp.com/send?phone="),
         )
         cases = (
@@ -51,7 +51,9 @@ class WhatsAppContactLinksTests(TestCase):
                         html = template.render(context)
                     if expected:
                         self.assertIn(f'href="{url}{expected}"', html)
+                        self.assertIn('target="sonrisar_whatsapp"', html)
                     else:
                         self.assertNotIn(f'href="{url}', html)
                         self.assertIn("Revisá el teléfono y su prefijo internacional.", html)
                     self.assertNotIn("598573215550123", html)
+                    self.assertNotIn("https://wa.me/", html)
