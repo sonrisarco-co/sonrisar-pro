@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load core_extras %}
 
 {% block title %}Pacientes inactivos | Sonrisar{% endblock %}
 
@@ -48,12 +49,18 @@
                                 <td>{{ p.ultima_cita|date:"d/m/Y" }}</td>
                                 <td>{{ p.dias_sin_venir }}</td>
                                 <td class="text-end">
-                                    <a href="#"
-                                       class="btn btn-success btn-sm js-whatsapp-inactivo"
-                                       data-telefono="{{ p.telefono|default:'' }}"
-                                       aria-label="Escribir por WhatsApp a {{ p.nombre }} {{ p.apellido }}">
-                                        WhatsApp
-                                    </a>
+                                    {% with numero_whatsapp=p.telefono|telefono_whatsapp %}
+                                        {% if numero_whatsapp %}
+                                            <a href="https://web.whatsapp.com/send?phone={{ numero_whatsapp }}"
+                                               target="sonrisar_whatsapp"
+                                               class="btn btn-success btn-sm"
+                                               aria-label="Escribir por WhatsApp a {{ p.nombre }} {{ p.apellido }}">
+                                                WhatsApp
+                                            </a>
+                                        {% else %}
+                                            <button type="button" class="btn btn-secondary btn-sm" disabled title="Revisá el teléfono y su prefijo internacional.">WhatsApp</button>
+                                        {% endif %}
+                                    {% endwith %}
                                 </td>
                             </tr>
                             {% endfor %}
@@ -68,40 +75,5 @@
 
 </div>
 
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll(".js-whatsapp-inactivo").forEach(function (enlace) {
-        enlace.addEventListener("click", function (event) {
-            event.preventDefault();
 
-            let telefono = (enlace.dataset.telefono || "").replace(/\D/g, "");
-
-            if (!telefono) {
-                alert("Este paciente no tiene teléfono registrado.");
-                return;
-            }
-
-            if (telefono.startsWith("549")) {
-                // El número de Argentina ya está completo para WhatsApp.
-            } else if (telefono.startsWith("54")) {
-                telefono = "549" + telefono.substring(2);
-            } else if (telefono.startsWith("11") && telefono.length === 10) {
-                telefono = "549" + telefono;
-            } else if (telefono.startsWith("598")) {
-                // El número de Uruguay ya incluye el código de país.
-            } else {
-                if (telefono.startsWith("0")) {
-                    telefono = telefono.substring(1);
-                }
-                telefono = "598" + telefono;
-            }
-
-            window.open(
-                "https://web.whatsapp.com/send?phone=" + telefono,
-                "sonrisar_whatsapp"
-            );
-        });
-    });
-});
-</script>
 {% endblock %}

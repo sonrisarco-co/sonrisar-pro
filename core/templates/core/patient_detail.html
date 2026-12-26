@@ -232,7 +232,7 @@
         transition: 0.18s ease;
     }
 
-    .modulo-link:hover {
+    .modulo-link:not(.modulo-link-no-disponible):hover {
         transform: translateY(-2px);
         border-color: #26ABA5;
         background: #f0fbfa;
@@ -665,11 +665,21 @@
                 <span class="modulo-subtitulo">Crear un presupuesto para este paciente.</span>
             </a>
 
-            <a href="#" class="modulo-link js-whatsapp-paciente" data-telefono="{{ paciente.telefono|default:'' }}">
-                <span class="modulo-icono">💬</span>
-                <span class="modulo-titulo">WhatsApp</span>
-                <span class="modulo-subtitulo">Abrir un mensaje para el paciente.</span>
-            </a>
+            {% with numero_whatsapp=paciente.telefono|telefono_whatsapp %}
+                {% if numero_whatsapp %}
+                    <a href="https://wa.me/{{ numero_whatsapp }}" target="_blank" rel="noopener noreferrer" class="modulo-link">
+                        <span class="modulo-icono">💬</span>
+                        <span class="modulo-titulo">WhatsApp</span>
+                        <span class="modulo-subtitulo">Abrir un mensaje para el paciente.</span>
+                    </a>
+                {% else %}
+                    <div class="modulo-link modulo-link-no-disponible" aria-disabled="true">
+                        <span class="modulo-icono">💬</span>
+                        <span class="modulo-titulo">WhatsApp</span>
+                        <span class="modulo-subtitulo">Revisá el teléfono y su prefijo internacional.</span>
+                    </div>
+                {% endif %}
+            {% endwith %}
         </div>
     </section>
 
@@ -741,60 +751,6 @@
 
 </div>
 
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    const enlace = document.querySelector(".js-whatsapp-paciente");
-    if (!enlace) return;
 
-    enlace.addEventListener("click", function (event) {
-        event.preventDefault();
-
-        let telefono = (enlace.dataset.telefono || "").replace(/\D/g, "");
-
-        if (!telefono) {
-            alert("Este paciente no tiene teléfono registrado.");
-            return;
-        }
-
-        // Argentina ya completo para WhatsApp
-        // Ej: 5491124928943
-        if (telefono.startsWith("549")) {
-            // Ya está correcto, no hacemos nada
-        }
-
-        // Argentina con 54 pero sin el 9
-        // Ej: 541124928943 -> 5491124928943
-        else if (telefono.startsWith("54")) {
-            telefono = "549" + telefono.substring(2);
-        }
-
-        // Argentina CABA / Buenos Aires sin código país
-        // Ej: 1124928943 -> 5491124928943
-        else if (telefono.startsWith("11") && telefono.length === 10) {
-            telefono = "549" + telefono;
-        }
-
-        // Uruguay ya completo
-        else if (telefono.startsWith("598")) {
-            // Ya está correcto, no hacemos nada
-        }
-
-        // Uruguay local
-        else {
-            if (telefono.startsWith("0")) {
-                telefono = telefono.substring(1);
-            }
-
-            telefono = "598" + telefono;
-        }
-
-        window.open(
-            "https://wa.me/" + telefono,
-            "_blank",
-            "noopener"
-        );
-    });
-});
-</script>
 
 {% endblock %}

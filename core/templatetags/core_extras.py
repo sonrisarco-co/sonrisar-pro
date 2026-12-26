@@ -1,7 +1,9 @@
 import re
 from django import template
+from core.whatsapp_phone import normalizar_telefono_whatsapp
 
 register = template.Library()
+register.filter("telefono_whatsapp", normalizar_telefono_whatsapp)
 
 @register.filter
 def formato_ci(value):
