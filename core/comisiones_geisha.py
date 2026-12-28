@@ -66,10 +66,13 @@ def fondos_desglosados(linea, cita, lineas, total_neto, resumen, asignaciones_fu
     o si existe un pago explícito para esa línea. Reservar fondos previos.
     Una devolución sin identificación reduce conservadoramente lo asignable.
     """
-    total_cita = sum((d.importe for d in lineas), CERO)
-    if total_cita != cita.monto_total:
+    if linea.importe is None:
         return CERO
-    propios = {d.clave_geisha: d.importe for d in lineas if d.odontologo.codigo == "geisha"}
+    hay_importes_pendientes = any(d.importe is None for d in lineas)
+    total_cita = sum((d.importe or CERO for d in lineas), CERO)
+    if total_cita != (cita.monto_total or CERO):
+        return CERO
+    propios = {d.clave_geisha: d.importe or CERO for d in lineas if d.odontologo.codigo == "geisha"}
     reservas_ajenas = CERO
     for asignacion in asignaciones_fuente:
         tratamiento = asignacion.tratamiento
@@ -81,7 +84,7 @@ def fondos_desglosados(linea, cita, lineas, total_neto, resumen, asignaciones_fu
         pagos = resumen.get("pagos", [])
         # Compatibilidad con resúmenes históricos sin detalle.
         if not pagos:
-            return linea.importe if total_neto >= total_cita + reservas_ajenas else CERO
+            return linea.importe if not hay_importes_pendientes and total_neto >= total_cita + reservas_ajenas else CERO
         bruto = sum((Decimal(p["monto"]) for p in pagos), CERO)
         if not bruto.is_finite() or bruto < total_neto:
             return CERO
@@ -124,8 +127,8 @@ def fondos_desglosados(linea, cita, lineas, total_neto, resumen, asignaciones_fu
         etiquetas = {pk: max(monto - devuelto, CERO) for pk, monto in etiquetas.items()}
         # Nunca reaplicar un importe explícitamente destinado a otra línea,
         # incluso si es un pago superior a su precio.
-        faltante_total = sum((max(d.importe - etiquetas[d.pk], CERO) for d in lineas), CERO)
-        if total_neto >= total_cita + reservas_ajenas and sin_etiqueta >= faltante_total + reservas_ajenas:
+        faltante_total = sum((max((d.importe or CERO) - etiquetas[d.pk], CERO) for d in lineas), CERO)
+        if not hay_importes_pendientes and total_neto >= total_cita + reservas_ajenas and sin_etiqueta >= faltante_total + reservas_ajenas:
             return linea.importe
         claves_linea = {d.clave_geisha: d.pk for d in lineas if d.odontologo.codigo == "geisha"}
         # Los fondos de otras líneas ya liquidadas pueden estar identificados.
@@ -136,7 +139,7 @@ def fondos_desglosados(linea, cita, lineas, total_neto, resumen, asignaciones_fu
             if t.cita_id == cita.pk and t.clave in claves_linea:
                 if t.clave != linea.clave_geisha:
                     comprometido += max(min(a.monto, propios[t.clave]) - etiquetas[claves_linea[t.clave]], CERO)
-        comprometido = max(comprometido - sin_etiqueta, CERO)
+        comprometido = max(comprometido - (CERO if hay_importes_pendientes else sin_etiqueta), CERO)
         return min(linea.importe, max(min(etiquetas[linea.pk], total_neto) - comprometido, CERO))
     except (InvalidOperation, ValueError, TypeError, KeyError):
         return CERO
@@ -225,6 +228,8 @@ def evaluar(registros):
             registro.situacion = "Pagada"
         elif registro.alerta:
             registro.situacion = registro.alerta
+        elif registro.desglosado and registro.importe == CERO:
+            registro.situacion = "Sin costo"
         elif not registro.importe:
             registro.situacion = ("Desglosar importe: varios tratamientos en la cita"
                                   if registro.requiere_desglose else "Definir el total en la cita")
@@ -304,7 +309,7 @@ def detalle(request, id):
         try:
             if request.POST.get("accion") == "importe":
                 if registro.desglosado:
-                    raise ValidationError("El importe de este tratamiento se modifica desde Editar cita.")
+                    raise ValidationError("El importe de este tratamiento se modifica desde Montos en Agenda del día.")
                 importe_form = ImporteForm(request.POST)
                 if importe_form.is_valid():
                     importe = importe_form.cleaned_data["importe"]

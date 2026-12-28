@@ -145,7 +145,8 @@ class AppointmentTreatment(models.Model):
     cita = models.ForeignKey(Appointment, on_delete=models.CASCADE, related_name="desglose_tratamientos")
     procedimiento = models.ForeignKey(Procedure, on_delete=models.PROTECT)
     odontologo = models.ForeignKey(Odontologo, on_delete=models.PROTECT)
-    importe = models.DecimalField(max_digits=10, decimal_places=2)
+    # Vacío: aún no se definió el precio. Cero: tratamiento sin costo.
+    importe = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
 
     class Meta:
         ordering = ["procedimiento__nombre", "pk"]

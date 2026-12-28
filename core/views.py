@@ -903,8 +903,12 @@ def appointment_no_show(request, id):
 @transaction.atomic
 def appointment_update_amount(request, id):
     cita = get_object_or_404(Appointment.objects.select_for_update(), id=id)
-    if cita.desglose_tratamientos.exists():
-        return JsonResponse({"success": False, "error": "Editá la cita para actualizar los importes de cada tratamiento."}, status=400)
+    lineas = list(cita.desglose_tratamientos.select_related("odontologo", "procedimiento"))
+    if lineas:
+        if not any(k.startswith("importe_") for k in request.POST):
+            return JsonResponse({"success": False, "error": "Usá Montos para actualizar los importes de cada tratamiento."}, status=400)
+        from .appointment_amounts import actualizar_importes_desglosados
+        return actualizar_importes_desglosados(cita, lineas, request.POST)
     monto_texto = (request.POST.get("monto_total") or "").strip()
     monto_texto = monto_texto.replace("$", "").replace(" ", "")
 
@@ -924,7 +928,7 @@ def appointment_update_amount(request, id):
             "error": "Ingresá un monto válido.",
         }, status=400)
 
-    if monto < 0 or monto > Decimal("99999999.99"):
+    if not monto.is_finite() or monto < 0 or monto > Decimal("99999999.99"):
         return JsonResponse({
             "success": False,
             "error": "El monto debe estar entre $0 y $99.999.999,99.",
@@ -3527,12 +3531,13 @@ def _armar_cita_agenda_rapida(cita, contextos_financieros):
             recibo_url += "?" + urlencode({"ci": ci_paciente})
 
     desglose = list(cita.desglose_tratamientos.all())
+    importes_pendientes = (any(d.importe is None for d in desglose) if desglose else cita.monto_total is None)
     if desglose:
         from .comisiones_geisha import fondos_desglosados
         for linea in desglose:
             linea.cobrado_identificado = fondos_desglosados(
                 linea, cita, desglose, pago_cita, contexto_financiero.get("detalle_pago_cita", {}), [])
-            linea.pendiente_identificado = max(linea.importe - linea.cobrado_identificado, Decimal("0"))
+            linea.pendiente_identificado = max((linea.importe or Decimal("0")) - linea.cobrado_identificado, Decimal("0"))
 
     return {
         "id": cita.id,
@@ -3542,6 +3547,8 @@ def _armar_cita_agenda_rapida(cita, contextos_financieros):
         "duracion": cita.duracion,
         "odontologo": cita.profesionales_nombres,
         "desglose": desglose,
+        "importes_pendientes": importes_pendientes,
+        "sin_costo_confirmado": bool(desglose and not importes_pendientes and monto_total == 0),
         "paciente": f"{cita.paciente.apellido}, {cita.paciente.nombre}",
         "es_primera_vez": cita.id == getattr(cita, "primera_cita_id", None),
         "edad": edad,
@@ -3560,7 +3567,7 @@ def _armar_cita_agenda_rapida(cita, contextos_financieros):
         "monto_total": monto_total,
         "total_cobrable_paciente": monto_total,
         "debe": deuda_cita,
-        "monto_agrupable": _monto_pendiente_agrupable(monto_total, pago_cita, deuda_cita),
+        "monto_agrupable": Decimal("0") if desglose and importes_pendientes else _monto_pendiente_agrupable(monto_total, pago_cita, deuda_cita),
         "deuda_cita": deuda_cita,
         "deuda_total_paciente": deuda_cita,
         "saldo_a_favor": saldo_a_favor_restante,
@@ -4073,7 +4080,7 @@ def cobros_agrupado_desde_agenda(request, day, month, year):
     datos = []
     for cita in citas:
         monto = seleccion[cita.pk]
-        if monto > (cita.monto_total or 0):
+        if monto > (cita.monto_total or 0) or cita.desglose_tratamientos.filter(importe__isnull=True).exists():
             break
         datos.append({
             "id": cita.pk,
@@ -4139,6 +4146,15 @@ def cobros_nuevo_desde_cita(request, appointment_id):
     if next_url:
         confirmar_params["next"] = next_url
 
+    desglose = list(cita.desglose_tratamientos.select_related("procedimiento", "odontologo"))
+    tratamiento_id = request.GET.get("tratamiento", "")
+    if desglose and not tratamiento_id and any(d.importe is None for d in desglose):
+        messages.warning(request, "Definí los importes de los tratamientos desde Montos antes del cobro general.")
+        return redirect(next_param or reverse("agenda_pro"))
+    if tratamiento_id and not any(str(d.pk) == tratamiento_id and d.importe is not None and d.importe > 0 for d in desglose):
+        messages.error(request, "Seleccioná un tratamiento con importe definido de esta cita.")
+        return redirect(next_param or reverse("agenda_pro"))
+
     from .agenda_links import budget_step
     choice = budget_step(request, cita, confirmar_params)
     if choice is not None:
@@ -4146,7 +4162,6 @@ def cobros_nuevo_desde_cita(request, appointment_id):
 
     confirmar_pago_url = f"{confirmar_pago_url}?{urlencode(confirmar_params)}"
 
-    desglose = list(cita.desglose_tratamientos.select_related("procedimiento", "odontologo"))
     params = {
         "paciente": paciente_nombre,
         "concepto": (", ".join(d.procedimiento.nombre for d in desglose) or cita.motivo or "Consulta odontológica")[:200],
@@ -4156,12 +4171,8 @@ def cobros_nuevo_desde_cita(request, appointment_id):
         "next": confirmar_pago_url,
     }
 
-    tratamiento_id = request.GET.get("tratamiento", "")
     if tratamiento_id:
-        linea = next((d for d in desglose if str(d.pk) == tratamiento_id), None)
-        if linea is None or linea.importe <= 0:
-            messages.error(request, "Seleccioná un tratamiento válido de esta cita.")
-            return redirect(next_param or reverse("agenda_pro"))
+        linea = next(d for d in desglose if str(d.pk) == tratamiento_id)
         params["concepto"] = f"{linea.procedimiento.nombre} · {linea.odontologo.nombre}"[:200]
         params["tratamiento_cita_id"] = linea.pk
         resumen = _obtener_pagos_cobros_citas_bulk([cita.pk])

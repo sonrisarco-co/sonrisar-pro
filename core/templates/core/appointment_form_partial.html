@@ -108,8 +108,9 @@
             </div>
 
             <div class="col-md-6 mb-3">
-                <label for="id_monto_total">Monto total</label>
+                <label for="id_monto_total">Monto total (opcional)</label>
                 {{ form.monto_total }}
+                <small class="text-muted">Podés definir el monto real desde Agenda del día al terminar la consulta.</small>
                 {% if form.monto_total.errors %}
                     <div class="text-danger small mt-1">
                         {{ form.monto_total.errors }}
@@ -160,7 +161,7 @@
                         </div>
                     </div>
                     {% endfor %}
-                    <small class="text-muted">Cargá 0 para los tratamientos sin costo. El total se calcula automáticamente y se conserva la duración del turno.</small>
+                    <small class="text-muted">Dejá en blanco los importes que definirás al finalizar. Escribí 0 solo si el tratamiento no tiene costo. Se conserva la duración del turno.</small>
                 </div>
             </div>
 
@@ -559,6 +560,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const habilitar = form.querySelector("[name=desglosar_tratamientos]");
     const principal = form.querySelector("[name=odontologo]");
     const monto = form.querySelector("[name=monto_total]");
+    const etiquetaMonto = form.querySelector('label[for="id_monto_total"]');
     const activo = root.querySelector("[data-profesional-activo]");
     const normales = root.querySelector("[data-tratamientos-normales]");
     const selector = root.querySelector("[data-selector-desglose]");
@@ -578,6 +580,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function actualizar() {
         let totalCentavos = 0;
+        let importesDefinidos = 0;
         normales.hidden = habilitar.checked;
         selector.hidden = !habilitar.checked;
         lista.hidden = !habilitar.checked;
@@ -591,7 +594,8 @@ document.addEventListener("DOMContentLoaded", function () {
             const visible = habilitar.checked && marcado;
             fila.hidden = !visible;
             profesional.disabled = importe.disabled = !visible;
-            if (visible) {
+            if (visible && importe.value.trim() !== "") {
+                importesDefinidos++;
                 totalCentavos += Math.round((Number(importe.value) || 0) * 100);
             }
             const opcion = opciones.get(id);
@@ -607,7 +611,9 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         }
         monto.readOnly = habilitar.checked;
-        if (habilitar.checked) monto.value = (totalCentavos / 100).toFixed(2);
+        if (etiquetaMonto) etiquetaMonto.textContent = habilitar.checked && importesDefinidos < Array.from(tratamientos.values()).filter(e => e.checked).length
+            ? "Subtotal definido (opcional)" : "Monto total (opcional)";
+        if (habilitar.checked) monto.value = importesDefinidos ? (totalCentavos / 100).toFixed(2) : "";
     }
 
     for (const fila of filas) {

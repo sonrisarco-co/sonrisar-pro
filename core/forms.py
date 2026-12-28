@@ -164,7 +164,7 @@ class AppointmentForm(forms.ModelForm):
             }),
             "monto_total": forms.NumberInput(attrs={
                 "class": "form-control",
-                "placeholder": "Monto total del tratamiento",
+                "placeholder": "Opcional · definir al finalizar",
                 "step": "0.01",
             }),
         }
@@ -184,6 +184,7 @@ class AppointmentForm(forms.ModelForm):
         self.fields["odontologo"].widget.attrs["class"] = "form-select"
         if not self.instance.pk and not self.is_bound:
             self.initial.setdefault("duracion", 30)
+            self.initial["monto_total"] = None
 
         if self.instance and self.instance.pk and self.instance.paciente_id:
             self.fields["paciente"].initial = self.instance.paciente_id
@@ -243,7 +244,7 @@ class AppointmentForm(forms.ModelForm):
             self.fields[importe] = forms.DecimalField(
                 required=False, min_value=0, max_digits=10, decimal_places=2,
                 initial=anterior.importe if anterior else None,
-                widget=forms.NumberInput(attrs={"class": "form-control form-control-sm", "step": "0.01", "min": "0", "data-importe": ""}),
+                widget=forms.NumberInput(attrs={"class": "form-control form-control-sm", "step": "0.01", "min": "0", "data-importe": "", "placeholder": "Por definir"}),
                 label=f"Importe de {procedimiento.nombre}",
             )
             self.desglose_filas.append({
@@ -273,29 +274,34 @@ class AppointmentForm(forms.ModelForm):
                 importe = cleaned_data.get(f"importe_{pk}")
                 if profesional is None:
                     self.add_error(f"profesional_{pk}", "Seleccioná un profesional.")
-                if importe is None:
-                    self.add_error(f"importe_{pk}", "Ingresá el importe (0 si no tiene costo).")
-                if profesional is not None and importe is not None:
+                if profesional is not None:
                     self.desglose_nuevo[pk] = (profesional, importe)
             if len(self.desglose_nuevo) == len(motivos_seleccionados):
-                total = sum((i for _, i in self.desglose_nuevo.values()), Decimal("0"))
+                importes = [i for _, i in self.desglose_nuevo.values() if i is not None]
+                total = sum(importes, Decimal("0"))
                 if total > Decimal("99999999.99"):
                     self.add_error("monto_total", "El total supera el máximo permitido.")
                 else:
-                    cleaned_data["monto_total"] = total
+                    cleaned_data["monto_total"] = total if importes else None
 
         if self.desglose_anterior and motivos_seleccionados is not None:
             cambiadas = {d.pk for pk, d in self.desglose_anterior.items()
                          if pk not in self.desglose_nuevo or
                          self.desglose_nuevo[pk][0].pk != d.odontologo_id}
-            if cambiadas:
+            precios_cambiados = {d.pk for pk, d in self.desglose_anterior.items()
+                                 if pk in self.desglose_nuevo and d.importe != self.desglose_nuevo[pk][1]}
+            sin_definir = {d.pk for pk, d in self.desglose_anterior.items()
+                           if pk in self.desglose_nuevo and d.importe is not None and self.desglose_nuevo[pk][1] is None}
+            if cambiadas or precios_cambiados:
                 from .views import _obtener_pagos_cobros_citas_bulk
                 resumen = _obtener_pagos_cobros_citas_bulk([self.instance.pk])
                 if resumen is None or self.instance.pk not in resumen:
                     self.add_error(None, "No se pudo verificar Cobros. Volvé a intentar antes de reasignar tratamientos.")
-                elif any(str(p.get("tratamiento_cita_id")) in {str(pk) for pk in cambiadas}
+                elif any(str(p.get("tratamiento_cita_id")) in {str(pk) for pk in cambiadas | precios_cambiados}
                          for p in resumen[self.instance.pk].get("pagos", [])):
-                    self.add_error(None, "Un tratamiento tiene pagos individuales registrados. Revisá esos cobros antes de quitarlo o reasignarlo.")
+                    self.add_error(None, "Un tratamiento tiene pagos individuales registrados. Revisá esos cobros antes de cambiar su importe, quitarlo o reasignarlo.")
+                elif sin_definir and Decimal(resumen[self.instance.pk].get("total_pagado", "0")) > 0:
+                    self.add_error(None, "Hay cobros en la cita. No se puede volver a dejar un importe pendiente.")
 
         # Nunca reasignar ni alterar automáticamente una comisión/asignación registrada.
         if self.instance.pk and motivos_seleccionados is not None:

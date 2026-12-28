@@ -7,5 +7,7 @@
     {% endif %}
     {% if cita.saldo_a_favor_restante > 0 %}<span class="badge badge-saldo-favor">Saldo a favor restante $ {{ cita.saldo_a_favor_restante|floatformat:0 }}</span>{% endif %}
     {% if cita.debe > 0 %}<span class="badge badge-debe">Debe $ {{ cita.debe|floatformat:0 }}</span>{% endif %}
-    {% if not cita.usa_saldo_a_favor and not cita.tiene_pago_directo %}<span class="badge badge-pagado">Sin importe pendiente</span>{% endif %}
-{% else %}<span class="badge badge-pendiente-cobro">Pendiente de cobro</span>{% endif %}
+    {% if not cita.importes_pendientes and not cita.usa_saldo_a_favor and not cita.tiene_pago_directo %}<span class="badge badge-pagado">Sin importe pendiente</span>{% endif %}
+{% elif not cita.importes_pendientes and not cita.sin_costo_confirmado %}<span class="badge badge-pendiente-cobro">Pendiente de cobro</span>{% endif %}
+{% if cita.importes_pendientes %}<span class="badge bg-warning text-dark">Importe por definir</span>{% elif cita.sin_costo_confirmado %}<span class="badge bg-light text-secondary">Sin costo</span>{% endif %}
+

@@ -307,6 +307,8 @@ class AgendaSaldoAFavorTests(SimpleTestCase):
             hora=time(12, 30),
             motivo="Ajuste (ortodoncia)",
             procedimientos=procedimientos,
+            desglose_tratamientos=SimpleNamespace(all=lambda: []),
+            profesionales_nombres="Rodrigo",
             estado="asistio",
             get_estado_display=lambda: "Asistió",
             historia_actualizada=False,
@@ -684,3 +686,4 @@ class AgendaAsistenciaConSaldoTests(TestCase):
         html = render_to_string("core/agenda_payment_badges.html", {"cita": datos})
         self.assertIn("Pagó $ 500", html)
         self.assertIn("Saldo a favor aplicado:", html)
+

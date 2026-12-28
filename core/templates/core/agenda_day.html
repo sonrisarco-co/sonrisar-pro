@@ -218,7 +218,7 @@
 
                                         {% if cita.monto_total %}
                                             <div style="font-size:12px; color:#6c757d;">
-                                                Total: $ {{ cita.monto_total }}
+                                                {% if cita.importes_pendientes %}Subtotal:{% else %}Total:{% endif %} $ {{ cita.monto_total }}
                                             </div>
                                         {% endif %}
 
@@ -395,7 +395,7 @@
                                                 <span class="badge badge-saldo-favor" title="Saldo general del paciente, igual al de Finanzas">
                                                     💰 Saldo a favor del paciente $ {{ cita.saldo_a_favor_paciente|floatformat:0 }}
                                                 </span>
-                                            {% elif cita.deuda_total_paciente <= 0 %}
+                                            {% elif cita.deuda_total_paciente <= 0 and not cita.importes_pendientes %}
                                                 <span class="badge badge-sin-deuda">
                                                     Sin deuda
                                                 </span>
@@ -411,7 +411,10 @@
                                                 Ficha paciente
                                             </a>
 
-                                            {% if cita.tiene_pago_cobros and cita.debe <= 0 %}
+                                            {% if cita.desglose and cita.importes_pendientes %}
+                                                {# No cobrar globalmente hasta conocer todos los importes. #}
+                                            {% elif cita.sin_costo_confirmado and cita.deuda_total_paciente <= 0 %}
+                                            {% elif cita.tiene_pago_cobros and cita.debe <= 0 %}
                                                 <span class="btn btn-sm btn-success disabled">
                                                     {% if cita.usa_saldo_a_favor %}{% if cita.estado_slug == "asistio" %}Cubierto con saldo{% else %}Cobertura con saldo{% endif %}{% else %}Ya cobrado{% endif %}
                                                 </span>
@@ -429,12 +432,21 @@
                                                 {% endif %}
                                             {% endif %}
 
-                                            {% if not cita.desglose %}
+                                            {% if cita.desglose %}
+                                            {% if cita.estado_slug != "cancelado" and cita.estado_slug != "no_asistio" and cita.estado_slug != "sin_respuesta" %}
                                             <button type="button"
-                                                    class="btn btn-sm btn-outline-dark js-editar-monto"
+                                                    class="btn btn-sm {% if cita.importes_pendientes %}btn-primary{% else %}btn-outline-dark{% endif %} js-editar-montos"
+                                                    data-url="{% url 'appointment_update_amount' cita.id %}"
+                                                    data-paciente="{{ cita.paciente }}">
+                                                {% if cita.importes_pendientes %}Definir montos{% else %}Montos{% endif %}
+                                            </button>
+                                            {% endif %}
+                                            {% else %}
+                                            <button type="button"
+                                                    class="btn btn-sm {% if cita.importes_pendientes %}btn-primary{% else %}btn-outline-dark{% endif %} js-editar-monto"
                                                     data-url="{% url 'appointment_update_amount' cita.id %}"
                                                     data-monto="{{ cita.monto_total|floatformat:2 }}">
-                                                Monto
+                                                {% if cita.importes_pendientes %}Definir monto{% else %}Monto{% endif %}
                                             </button>
                                             {% endif %}
 
@@ -507,7 +519,7 @@
 
                                         {% if cita.monto_total %}
                                             <div style="font-size:12px; color:#6c757d;">
-                                                Total: $ {{ cita.monto_total }}
+                                                {% if cita.importes_pendientes %}Subtotal:{% else %}Total:{% endif %} $ {{ cita.monto_total }}
                                             </div>
                                         {% endif %}
 
@@ -674,7 +686,7 @@
                                                 <span class="badge badge-saldo-favor" title="Saldo general del paciente, igual al de Finanzas">
                                                     💰 Saldo a favor del paciente $ {{ cita.saldo_a_favor_paciente|floatformat:0 }}
                                                 </span>
-                                            {% elif cita.deuda_total_paciente <= 0 %}
+                                            {% elif cita.deuda_total_paciente <= 0 and not cita.importes_pendientes %}
                                                 <span class="badge badge-sin-deuda">
                                                     Sin deuda
                                                 </span>
@@ -690,7 +702,10 @@
                                                 Ficha paciente
                                             </a>
 
-                                            {% if cita.tiene_pago_cobros and cita.debe <= 0 %}
+                                            {% if cita.desglose and cita.importes_pendientes %}
+                                                {# No cobrar globalmente hasta conocer todos los importes. #}
+                                            {% elif cita.sin_costo_confirmado and cita.deuda_total_paciente <= 0 %}
+                                            {% elif cita.tiene_pago_cobros and cita.debe <= 0 %}
                                                 <span class="btn btn-sm btn-success disabled">
                                                     {% if cita.usa_saldo_a_favor %}{% if cita.estado_slug == "asistio" %}Cubierto con saldo{% else %}Cobertura con saldo{% endif %}{% else %}Ya cobrado{% endif %}
                                                 </span>
@@ -708,12 +723,21 @@
                                                 {% endif %}
                                             {% endif %}
 
-                                            {% if not cita.desglose %}
+                                            {% if cita.desglose %}
+                                            {% if cita.estado_slug != "cancelado" and cita.estado_slug != "no_asistio" and cita.estado_slug != "sin_respuesta" %}
                                             <button type="button"
-                                                    class="btn btn-sm btn-outline-dark js-editar-monto"
+                                                    class="btn btn-sm {% if cita.importes_pendientes %}btn-primary{% else %}btn-outline-dark{% endif %} js-editar-montos"
+                                                    data-url="{% url 'appointment_update_amount' cita.id %}"
+                                                    data-paciente="{{ cita.paciente }}">
+                                                {% if cita.importes_pendientes %}Definir montos{% else %}Montos{% endif %}
+                                            </button>
+                                            {% endif %}
+                                            {% else %}
+                                            <button type="button"
+                                                    class="btn btn-sm {% if cita.importes_pendientes %}btn-primary{% else %}btn-outline-dark{% endif %} js-editar-monto"
                                                     data-url="{% url 'appointment_update_amount' cita.id %}"
                                                     data-monto="{{ cita.monto_total|floatformat:2 }}">
-                                                Monto
+                                                {% if cita.importes_pendientes %}Definir monto{% else %}Monto{% endif %}
                                             </button>
                                             {% endif %}
 
@@ -819,7 +843,7 @@
                                     Debe: $ {{ d.deuda_total_paciente|floatformat:0 }}
                                 </div>
 
-                                <a href="{% url 'cobros_nuevo_desde_cita' d.id %}?next={{ request.get_full_path|urlencode }}%23deuda-cita-{{ d.id }}"
+                                <a href="{% if d.desglose and d.importes_pendientes %}{% url 'cobros_nuevo_desde_paciente' d.patient_id %}{% else %}{% url 'cobros_nuevo_desde_cita' d.id %}{% endif %}?next={{ request.get_full_path|urlencode }}%23deuda-cita-{{ d.id }}"
                                    class="btn btn-sm btn-outline-primary w-100 mt-2 js-cobrar-cita-agenda">
                                     Cobrar saldo
                                 </a>
@@ -836,6 +860,33 @@
 
     </div>
 
+</div>
+
+<div class="modal fade" id="agendaMontosModal" tabindex="-1" aria-labelledby="agendaMontosTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" id="agendaMontosForm">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="agendaMontosTitulo">Importes de la consulta</h5>
+                    <small class="text-muted" id="agendaMontosPaciente"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div id="agendaMontosFilas" class="d-grid gap-3"></div>
+                <small class="text-muted d-block mt-3">Dejá en blanco para definir más adelante. Escribí 0 si no tiene costo.</small>
+                <div class="border-top mt-3 pt-3 d-flex justify-content-between align-items-center">
+                    <span id="agendaMontosEtiqueta" class="fw-semibold">Total</span>
+                    <strong class="text-primary" id="agendaMontosTotal">$ 0,00</strong>
+                </div>
+                <div id="agendaMontosError" class="alert alert-danger mt-3 mb-0" role="alert" hidden></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="agendaMontosGuardar">Guardar montos</button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <style>
@@ -1349,6 +1400,100 @@ document.addEventListener("DOMContentLoaded", function () {
     const agendaRoot = document.querySelector(".agenda-day-fullbleed");
     const stickyNavigation = document.getElementById("agendaDayStickyNavigation");
 
+
+    const montosModal = document.getElementById("agendaMontosModal");
+    const montosForm = document.getElementById("agendaMontosForm");
+    const montosFilas = document.getElementById("agendaMontosFilas");
+    const montosError = document.getElementById("agendaMontosError");
+    const montosGuardar = document.getElementById("agendaMontosGuardar");
+    let botonMontos = null;
+    let guardandoMontos = false;
+    function calcularMontos() {
+        let centavos = 0, faltantes = 0, definidos = 0;
+        for (const campo of montosFilas.querySelectorAll("input[type=number]")) {
+            if (campo.value.trim() === "") faltantes++;
+            else { definidos++; centavos += Math.round(Number(campo.value) * 100); }
+        }
+        document.getElementById("agendaMontosEtiqueta").textContent = faltantes ? "Subtotal definido" : "Total";
+        document.getElementById("agendaMontosTotal").textContent = definidos
+            ? "$ " + (centavos / 100).toLocaleString("es-UY", {minimumFractionDigits: 2, maximumFractionDigits: 2})
+            : "Por definir";
+    }
+    document.querySelectorAll(".js-editar-montos").forEach(button => {
+        button.addEventListener("click", () => {
+            botonMontos = button;
+            montosFilas.replaceChildren();
+            montosError.hidden = true;
+            document.getElementById("agendaMontosPaciente").textContent = button.dataset.paciente;
+            for (const linea of button.closest(".draggable-cita").querySelectorAll("[data-linea-monto]")) {
+                const grupo = document.createElement("div");
+                grupo.className = "row g-2 align-items-center";
+                const etiqueta = document.createElement("label");
+                etiqueta.className = "col-7";
+                const nombre = document.createElement("strong");
+                nombre.className = "d-block";
+                nombre.textContent = linea.dataset.tratamiento;
+                const profesional = document.createElement("small");
+                profesional.className = "text-muted";
+                profesional.textContent = linea.dataset.profesional;
+                etiqueta.append(nombre, profesional);
+                const columna = document.createElement("div");
+                columna.className = "col-5";
+                const campo = document.createElement("input");
+                campo.type = "number";
+                campo.className = "form-control";
+                campo.min = "0";
+                campo.max = "99999999.99";
+                campo.step = "0.01";
+                campo.inputMode = "decimal";
+                campo.placeholder = "Por definir";
+                campo.name = "importe_" + linea.dataset.lineaMonto;
+                campo.id = "agenda-monto-" + linea.dataset.lineaMonto;
+                campo.value = linea.dataset.importe;
+                etiqueta.htmlFor = campo.id;
+                const original = document.createElement("input");
+                original.type = "hidden";
+                original.name = "original_" + linea.dataset.lineaMonto;
+                original.value = linea.dataset.importe;
+                columna.append(campo, original);
+                grupo.append(etiqueta, columna);
+                montosFilas.append(grupo);
+            }
+            calcularMontos();
+            bootstrap.Modal.getOrCreateInstance(montosModal).show();
+        });
+    });
+    montosFilas.addEventListener("input", calcularMontos);
+    montosModal.addEventListener("show.bs.modal", () => window.sonrisarAgendaLive?.beginWrite());
+    montosModal.addEventListener("hide.bs.modal", event => { if (guardandoMontos) event.preventDefault(); });
+    montosModal.addEventListener("hidden.bs.modal", () => window.sonrisarAgendaLive?.endWrite());
+    montosModal.addEventListener("shown.bs.modal", () => {
+        (Array.from(montosFilas.querySelectorAll("input[type=number]")).find(c => !c.value)
+            || montosFilas.querySelector("input[type=number]"))?.focus();
+    });
+    montosForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (guardandoMontos || !botonMontos || !montosForm.reportValidity()) return;
+        guardandoMontos = montosGuardar.disabled = true;
+        montosError.hidden = true;
+        try {
+            const response = await fetch(botonMontos.dataset.url, {
+                method: "POST",
+                headers: {"X-CSRFToken": "{{ csrf_token }}", "X-Requested-With": "XMLHttpRequest",
+                          "Content-Type": "application/x-www-form-urlencoded"},
+                body: new URLSearchParams(new FormData(montosForm))
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) throw new Error(data.error || "No se pudo guardar.");
+            window.saveSchedulePosition(botonMontos);
+            window.location.reload();
+        } catch (error) {
+            montosError.textContent = error.message || "No se pudo guardar.";
+            montosError.hidden = false;
+        } finally {
+            guardandoMontos = montosGuardar.disabled = false;
+        }
+    });
 
     document.querySelectorAll(".js-editar-monto").forEach(button => {
         button.addEventListener("click", async function () {

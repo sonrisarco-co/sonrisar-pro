@@ -1,10 +1,19 @@
+{% load l10n %}
 {% if cita.desglose %}
 <div class="d-flex flex-column gap-1">
     {% for linea in cita.desglose %}
-    <div class="d-flex flex-wrap align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2" data-linea-monto="{{ linea.pk }}"
+         data-tratamiento="{{ linea.procedimiento.nombre }}" data-profesional="{{ linea.odontologo.nombre }}"
+         data-importe="{% if linea.importe is not None %}{{ linea.importe|unlocalize }}{% endif %}">
         {% include "core/_procedure_badge.html" with procedimiento=linea.procedimiento.nombre only %}
         <small class="text-muted">{{ linea.odontologo.nombre }}</small>
+        {% if linea.importe is None %}
+        <small class="text-muted">Importe por definir</small>
+        {% elif linea.importe == 0 %}
+        <small class="text-muted">Sin costo</small>
+        {% else %}
         <small class="fw-semibold">$ {{ linea.importe|floatformat:2 }}</small>
+        {% endif %}
         {% if linea.cobrado_identificado > 0 %}
         <small class="text-success">Cobrado $ {{ linea.cobrado_identificado|floatformat:2 }}</small>
         {% endif %}

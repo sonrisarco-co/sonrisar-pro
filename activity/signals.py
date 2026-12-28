@@ -7,7 +7,7 @@ from django.dispatch import receiver
 from .middleware import current_request, manager
 from .models import Activity
 
-SECTIONS = {'BirthdayGreeting': 'Cumpleaños', 'Patient': 'Pacientes', 'Procedure': 'Procedimientos', 'Appointment': 'Agenda',
+SECTIONS = {'BirthdayGreeting': 'Cumpleaños', 'Patient': 'Pacientes', 'Procedure': 'Procedimientos', 'Appointment': 'Agenda', 'AppointmentTreatment': 'Agenda',
     'DayBlock': 'Bloqueos de agenda', 'TimeBlock': 'Bloqueos de agenda', 'AgendaReminder': 'Recordatorios',
     'ClinicalRecord': 'Historia clínica', 'ClinicalAlert': 'Avisos clínicos', 'OdontogramTooth': 'Odontograma',
     'OdontogramaCara': 'Odontograma', 'Budget': 'Presupuestos', 'BudgetItem': 'Ítems de presupuesto',
@@ -51,3 +51,4 @@ def relations(sender, instance, action, pk_set, **kwargs):
 def logged_in(sender, user, **kwargs): record('Ingresó', user=user)
 @receiver(user_logged_out)
 def logged_out(sender, user, **kwargs): record('Salió', user=user)
+
