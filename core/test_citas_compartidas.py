@@ -149,3 +149,30 @@ class CitasCompartidasTests(TestCase):
             self.assertFalse(form.is_valid())
         linea.refresh_from_db()
         self.assertEqual(linea.odontologo, self.geisha)
+
+    def test_varios_tratamientos_mismo_profesional_y_colores(self):
+        from django.template.loader import render_to_string
+
+        tpi = Procedure.objects.get(nombre="T.P.I")
+        datos = {**self.datos, "estado": "asistio",
+                 "procedimientos": [self.ajuste.pk, self.limpieza.pk, tpi.pk],
+                 f"profesional_{tpi.pk}": self.geisha.pk,
+                 f"importe_{tpi.pk}": "2000.00"}
+        form = AppointmentForm(datos)
+        self.assertTrue(form.is_valid(), form.errors)
+        cita = form.save()
+        self.assertEqual(cita.monto_total, Decimal("4000.00"))
+        self.assertEqual(cita.duracion, 15)
+        self.assertEqual(cita.desglose_tratamientos.filter(odontologo=self.geisha).count(), 2)
+        self.assertEqual(set(cita.tratamientos_geisha.values_list("nombre", flat=True)), {"Limpieza", "T.P.I"})
+
+        normal = render_to_string("core/_appointment_motives.html", {"cita": {
+            "procedimientos": ["Ajuste (ortodoncia)", "Limpieza", "T.P.I"]}})
+        compartida = render_to_string("core/_appointment_motives.html", {"cita": {
+            "desglose": cita.desglose_tratamientos.all()}})
+        historica = render_to_string("core/_appointment_motives.html", {"cita": {"motivo": "T.P.I"}})
+        for texto, color in (("Ajuste (ortodoncia)", "#26ABA5"), ("Limpieza", "#0dcaf0"), ("T.P.I", "#435b18")):
+            badge = f'<span class="badge" style="background:{color};">{texto}</span>'
+            self.assertIn(badge, normal)
+            self.assertIn(badge, compartida)
+        self.assertIn('<span class="badge" style="background:#435b18;">T.P.I</span>', historica)

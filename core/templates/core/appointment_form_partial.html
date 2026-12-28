@@ -117,23 +117,39 @@
                 {% endif %}
             </div>
 
-            <div class="col-md-12 mb-3">
-                <label class="mb-2">Tratamiento</label>
-                {{ form.motivo }}
-                {{ form.procedimientos }}
-                {% if form.procedimientos.errors %}
-                    <div class="text-danger small mt-1">
-                        {{ form.procedimientos.errors }}
-                    </div>
-                {% endif %}
-            </div>
-
             <div class="col-md-12 mb-3" data-desglose-cita>
+                <label class="mb-2 fw-semibold">Tratamientos</label>
                 <div class="form-check mb-2">
                     {{ form.desglosar_tratamientos }}
                     <label for="{{ form.desglosar_tratamientos.id_for_label }}">Asignar profesionales e importes por tratamiento</label>
                 </div>
-                <small class="text-muted">Activá esta opción cuando participen varios odontólogos o necesites distribuir el importe. El turno conserva su duración.</small>
+                {{ form.motivo }}
+                <div data-tratamientos-normales>
+                    {{ form.procedimientos }}
+                </div>
+                <div data-selector-desglose hidden>
+                    <div class="agenda-profesional-selector mb-3">
+                        <label for="profesional-seleccion-tratamientos" class="fw-semibold mb-1">Profesional que realiza los tratamientos</label>
+                        <select id="profesional-seleccion-tratamientos" class="form-select" data-profesional-activo aria-describedby="ayuda-profesional-tratamientos"></select>
+                        <small id="ayuda-profesional-tratamientos" class="text-muted d-block mt-2">
+                            Elegí el profesional y marcá todos los tratamientos que realiza. Al cambiar de profesional se mantienen los tratamientos ya asignados. Si marcás uno asignado a otro, se reasigna al profesional actual.
+                        </small>
+                    </div>
+                    <div class="agenda-tratamientos-profesional" role="group" aria-label="Tratamientos del profesional seleccionado">
+                        {% for fila in form.desglose_filas %}
+                        <label>
+                            <input type="checkbox" data-elige-procedimiento="{{ fila.id }}">
+                            <span class="agenda-tratamiento-texto">
+                                <span>{{ fila.nombre }}</span>
+                                <small class="agenda-tratamiento-asignado" data-asignado-a="{{ fila.id }}" hidden></small>
+                            </span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% if form.procedimientos.errors %}
+                    <div class="text-danger small mt-1">{{ form.procedimientos.errors }}</div>
+                {% endif %}
                 <div class="mt-2" data-desglose-lista {% if not form.desglosar_tratamientos.value %}hidden{% endif %}>
                     {% for fila in form.desglose_filas %}
                     <div class="border rounded p-2 mb-2" data-fila-procedimiento="{{ fila.id }}" data-guardado="{{ fila.guardado|yesno:'1,0' }}" {% if not form.is_bound and not fila.guardado %}hidden{% endif %}>
@@ -144,7 +160,7 @@
                         </div>
                     </div>
                     {% endfor %}
-                    <small class="text-muted">Cargá 0 para los tratamientos sin costo. El total se calcula automáticamente.</small>
+                    <small class="text-muted">Cargá 0 para los tratamientos sin costo. El total se calcula automáticamente y se conserva la duración del turno.</small>
                 </div>
             </div>
 
@@ -218,7 +234,8 @@ input, select, textarea {
     width: 100%;
 }
 
-#id_procedimientos.motivo-grid {
+#id_procedimientos.motivo-grid,
+.agenda-tratamientos-profesional {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     gap: 8px 12px;
@@ -229,7 +246,8 @@ input, select, textarea {
     min-width: 0;
 }
 
-#id_procedimientos.motivo-grid label {
+#id_procedimientos.motivo-grid label,
+.agenda-tratamientos-profesional label {
     display: flex;
     align-items: center;
     gap: 9px;
@@ -243,19 +261,22 @@ input, select, textarea {
     transition: border-color .15s ease, background-color .15s ease;
 }
 
-#id_procedimientos.motivo-grid label:hover {
+#id_procedimientos.motivo-grid label:hover,
+.agenda-tratamientos-profesional label:hover {
     border-color: #26aba5;
     background: #f2fbfa;
 }
 
-#id_procedimientos.motivo-grid label:has(input:checked) {
+#id_procedimientos.motivo-grid label:has(input:checked),
+.agenda-tratamientos-profesional label:has(input:checked) {
     border-color: #179d97;
     background: #e8f8f7;
     color: #107c76;
     font-weight: 600;
 }
 
-#id_procedimientos.motivo-grid input[type="checkbox"] {
+#id_procedimientos.motivo-grid input[type="checkbox"],
+.agenda-tratamientos-profesional input[type="checkbox"] {
     appearance: none;
     -webkit-appearance: none;
     display: grid;
@@ -271,7 +292,8 @@ input, select, textarea {
     cursor: pointer;
 }
 
-#id_procedimientos.motivo-grid input[type="checkbox"]::before {
+#id_procedimientos.motivo-grid input[type="checkbox"]::before,
+.agenda-tratamientos-profesional input[type="checkbox"]::before {
     content: "✓";
     color: #fff;
     font-size: 14px;
@@ -280,22 +302,59 @@ input, select, textarea {
     transform: scale(0);
 }
 
-#id_procedimientos.motivo-grid input[type="checkbox"]:checked {
+#id_procedimientos.motivo-grid input[type="checkbox"]:checked,
+.agenda-tratamientos-profesional input[type="checkbox"]:checked {
     border-color: #179d97 !important;
     background: #179d97;
 }
 
-#id_procedimientos.motivo-grid input[type="checkbox"]:checked::before {
+#id_procedimientos.motivo-grid input[type="checkbox"]:checked::before,
+.agenda-tratamientos-profesional input[type="checkbox"]:checked::before {
     transform: scale(1);
 }
 
-#id_procedimientos.motivo-grid input[type="checkbox"]:focus-visible {
+#id_procedimientos.motivo-grid input[type="checkbox"]:focus-visible,
+.agenda-tratamientos-profesional input[type="checkbox"]:focus-visible {
     outline: 3px solid rgba(23, 157, 151, .25);
     outline-offset: 2px;
 }
 
+[data-selector-desglose][hidden], [data-tratamientos-normales][hidden],
+[data-desglose-lista][hidden], [data-fila-procedimiento][hidden],
+.agenda-tratamiento-asignado[hidden] {
+    display: none !important;
+}
+.agenda-profesional-selector {
+    padding: 12px 14px;
+    border: 1px solid #cbd9d7;
+    border-radius: 10px;
+    background: #f4fbfa;
+}
+.agenda-profesional-selector select {
+    max-width: 340px;
+}
+.agenda-tratamiento-texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.agenda-tratamiento-asignado {
+    color: #536b6a;
+    font-size: 11px;
+    line-height: 1.25;
+    margin-top: 3px;
+    font-weight: 500;
+}
+.agenda-tratamientos-profesional label:has(input:checked) .agenda-tratamiento-asignado {
+    color: #107c76;
+}
+.agenda-tratamientos-profesional label[data-otro-profesional="1"] {
+    background: #f5f7f7;
+    border-color: #d3dfde;
+}
 @media (max-width: 576px) {
-    #id_procedimientos.motivo-grid {
+    #id_procedimientos.motivo-grid,
+    .agenda-tratamientos-profesional {
         grid-template-columns: 1fr;
     }
 }
@@ -500,45 +559,118 @@ document.addEventListener("DOMContentLoaded", function () {
     const habilitar = form.querySelector("[name=desglosar_tratamientos]");
     const principal = form.querySelector("[name=odontologo]");
     const monto = form.querySelector("[name=monto_total]");
+    const activo = root.querySelector("[data-profesional-activo]");
+    const normales = root.querySelector("[data-tratamientos-normales]");
+    const selector = root.querySelector("[data-selector-desglose]");
+    const lista = root.querySelector("[data-desglose-lista]");
     const filas = Array.from(root.querySelectorAll("[data-fila-procedimiento]"));
-    const seleccion = () => new Set(Array.from(form.querySelectorAll("[name=procedimientos]:checked")).map(e => e.value));
-    let montoAnterior = monto.value;
-    for (const fila of filas) {
-        const profesional = fila.querySelector("[data-profesional]");
-        profesional.addEventListener("change", () => fila.dataset.guardado = "1");
-        if (!profesional.value) profesional.value = principal.value;
+    if (!filas.length) return;
+
+    const tratamientos = new Map(Array.from(normales.querySelectorAll("[name=procedimientos]")).map(e => [e.value, e]));
+    const opciones = new Map(Array.from(selector.querySelectorAll("[data-elige-procedimiento]")).map(e => [e.dataset.eligeProcedimiento, e]));
+    const filasPorId = new Map(filas.map(fila => [fila.dataset.filaProcedimiento, fila]));
+    for (const opcion of filas[0].querySelector("[data-profesional]").options) {
+        if (opcion.value) activo.add(new Option(opcion.text, opcion.value));
     }
+    activo.value = principal.value;
+    let principalAnterior = principal.value;
+    let montoAnterior = monto.value;
+
     function actualizar() {
-        const elegidos = seleccion();
         let totalCentavos = 0;
-        root.querySelector("[data-desglose-lista]").hidden = !habilitar.checked;
+        normales.hidden = habilitar.checked;
+        selector.hidden = !habilitar.checked;
+        lista.hidden = !habilitar.checked;
+        activo.disabled = !habilitar.checked;
+
         for (const fila of filas) {
-            const activa = habilitar.checked && elegidos.has(fila.dataset.filaProcedimiento);
-            fila.hidden = !activa;
+            const id = fila.dataset.filaProcedimiento;
+            const marcado = Boolean(tratamientos.get(id)?.checked);
             const profesional = fila.querySelector("[data-profesional]");
             const importe = fila.querySelector("[data-importe]");
-            profesional.disabled = importe.disabled = !activa;
-            if (activa) {
-                if (fila.dataset.guardado !== "1" && !profesional.value) profesional.value = principal.value;
+            const visible = habilitar.checked && marcado;
+            fila.hidden = !visible;
+            profesional.disabled = importe.disabled = !visible;
+            if (visible) {
                 totalCentavos += Math.round((Number(importe.value) || 0) * 100);
+            }
+            const opcion = opciones.get(id);
+            if (opcion) {
+                const esDelActivo = marcado && profesional.value === activo.value;
+                opcion.checked = esDelActivo;
+                opcion.disabled = !habilitar.checked;
+                const etiqueta = opcion.closest("label");
+                const asignado = etiqueta.querySelector("[data-asignado-a]");
+                etiqueta.dataset.otroProfesional = marcado && !esDelActivo ? "1" : "0";
+                asignado.hidden = !marcado;
+                asignado.textContent = marcado ? "Asignado a " + (profesional.selectedOptions[0]?.text.trim() || "") : "";
             }
         }
         monto.readOnly = habilitar.checked;
         if (habilitar.checked) monto.value = (totalCentavos / 100).toFixed(2);
     }
+
+    for (const fila of filas) {
+        const profesional = fila.querySelector("[data-profesional]");
+        if (!profesional.value) profesional.value = principal.value;
+        profesional.addEventListener("change", () => {
+            fila.dataset.guardado = "1";
+            activo.value = profesional.value;
+            actualizar();
+        });
+    }
+
+    // La cuadrícula profesional controla las selecciones originales de Django.
+    // Cada tratamiento existe una sola vez y se conserva el importe al reasignar.
+    for (const [id, opcion] of opciones) {
+        opcion.addEventListener("change", () => {
+            const original = tratamientos.get(id);
+            const fila = filasPorId.get(id);
+            if (!habilitar.checked || !original || !fila || !activo.value) return;
+            const profesional = fila.querySelector("[data-profesional]");
+            if (opcion.checked) {
+                original.checked = true;
+                profesional.value = activo.value;
+                fila.dataset.guardado = "1";
+            } else if (profesional.value === activo.value) {
+                original.checked = false;
+            }
+            actualizar();
+        });
+    }
+    for (const [id, original] of tratamientos) {
+        original.addEventListener("change", () => {
+            const fila = filasPorId.get(id);
+            if (!habilitar.checked && original.checked && fila) {
+                fila.querySelector("[data-profesional]").value = principal.value;
+                fila.dataset.guardado = "0";
+            }
+        });
+    }
+    activo.addEventListener("change", actualizar);
     habilitar.addEventListener("change", () => {
-        if (habilitar.checked) montoAnterior = monto.value;
-        else monto.value = montoAnterior;
-        actualizar();
-    });
-    principal.addEventListener("change", () => {
-        for (const fila of filas) {
-            if (fila.dataset.guardado !== "1") fila.querySelector("[data-profesional]").value = principal.value;
+        if (habilitar.checked) {
+            montoAnterior = monto.value;
+            activo.value = principal.value;
+        } else {
+            monto.value = montoAnterior;
         }
         actualizar();
     });
+    principal.addEventListener("change", () => {
+        if (!habilitar.checked) {
+            for (const fila of filas) {
+                if (fila.dataset.guardado !== "1") fila.querySelector("[data-profesional]").value = principal.value;
+            }
+        }
+        if (activo.value === principalAnterior || !habilitar.checked) activo.value = principal.value;
+        principalAnterior = principal.value;
+        actualizar();
+    });
     form.addEventListener("change", actualizar);
-    root.addEventListener("input", actualizar);
+    root.addEventListener("input", evento => {
+        if (evento.target.matches("[data-importe]")) actualizar();
+    });
     actualizar();
 })();
 </script>

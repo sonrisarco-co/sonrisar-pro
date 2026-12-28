@@ -2,7 +2,7 @@
 <div class="d-flex flex-column gap-1">
     {% for linea in cita.desglose %}
     <div class="d-flex flex-wrap align-items-center gap-2">
-        <span class="badge" style="background:#26ABA5;">{{ linea.procedimiento.nombre }}</span>
+        {% include "core/_procedure_badge.html" with procedimiento=linea.procedimiento.nombre only %}
         <small class="text-muted">{{ linea.odontologo.nombre }}</small>
         <small class="fw-semibold">$ {{ linea.importe|floatformat:2 }}</small>
         {% if linea.cobrado_identificado > 0 %}
@@ -17,101 +17,9 @@
 {% else %}
 <div class="d-flex align-items-center flex-wrap" style="gap:6px;">
     {% for procedimiento in cita.procedimientos %}
-        {% with motivo=procedimiento|lower|slugify %}
-            {% if motivo == "carilla" %}
-                <span class="badge" style="background:#9b365d;">{{ procedimiento }}</span>
-            {% elif motivo == "tpi" %}
-                <span class="badge" style="background:#435b18;">{{ procedimiento }}</span>
-            {% elif "segunda" in motivo or "2da" in motivo or "recol" in motivo %}
-                <span class="badge" style="background:#198754;">{{ procedimiento }}</span>
-            {% elif "provisorio" in motivo %}
-                <span class="badge" style="background:#e67e22;">{{ procedimiento }}</span>
-            {% elif "contencion" in motivo %}
-                <span class="badge" style="background:#287c8e;">{{ procedimiento }}</span>
-            {% elif "placa-nmr" in motivo %}
-                <span class="badge" style="background:#8e6bbe;">{{ procedimiento }}</span>
-            {% elif "control" in motivo %}
-                <span class="badge" style="background:#607d8b;">{{ procedimiento }}</span>
-            {% elif "corona" in motivo %}
-                <span class="badge" style="background:#a66a00;">{{ procedimiento }}</span>
-            {% elif "puente-fijo" in motivo %}
-                <span class="badge" style="background:#4f46e5;">{{ procedimiento }}</span>
-            {% elif "ajuste" in motivo and "limpieza" in motivo %}
-                <span class="badge" style="background:#00BFA5;">{{ procedimiento }}</span>
-            {% elif "retiro" in motivo and "bracket" in motivo %}
-                <span class="badge" style="background:#795548;">{{ procedimiento }}</span>
-            {% elif "ajuste" in motivo or "ortodoncia" in motivo %}
-                <span class="badge" style="background:#26ABA5;">{{ procedimiento }}</span>
-            {% elif "limpieza" in motivo %}
-                <span class="badge" style="background:#0dcaf0;">{{ procedimiento }}</span>
-            {% elif "resina" in motivo %}
-                <span class="badge" style="background:#ffc107; color:#000;">{{ procedimiento }}</span>
-            {% elif "nueva" in motivo %}
-                <span class="badge" style="background:#0d6efd;">{{ procedimiento }}</span>
-            {% elif "endo" in motivo %}
-                <span class="badge" style="background:#6f42c1;">{{ procedimiento }}</span>
-            {% elif "extra" in motivo %}
-                <span class="badge" style="background:#dc3545;">{{ procedimiento }}</span>
-            {% elif "protes" in motivo %}
-                <span class="badge" style="background:#f11985;">{{ procedimiento }}</span>
-            {% elif "urg" in motivo %}
-                <span class="badge" style="background:#fd7e14;">{{ procedimiento }}</span>
-            {% elif "despeg" in motivo %}
-                <span class="badge" style="background:#ff6b6b;">{{ procedimiento }}</span>
-            {% elif "blanqueamiento" in motivo %}
-                <span class="badge" style="background:#c8b6e2; color:#000;">{{ procedimiento }}</span>
-            {% else %}
-                <span class="badge bg-secondary">{{ procedimiento }}</span>
-            {% endif %}
-        {% endwith %}
+        {% include "core/_procedure_badge.html" with procedimiento=procedimiento only %}
     {% empty %}
-        {% with motivo=cita.motivo|lower|slugify %}
-            {% if motivo == "carilla" %}
-                <span class="badge" style="background:#9b365d;">{{ cita.motivo }}</span>
-            {% elif motivo == "tpi" %}
-                <span class="badge" style="background:#435b18;">{{ cita.motivo }}</span>
-            {% elif "segunda" in motivo or "2da" in motivo or "recol" in motivo %}
-                <span class="badge" style="background:#198754;">{{ cita.motivo }}</span>
-            {% elif "provisorio" in motivo %}
-                <span class="badge" style="background:#e67e22;">{{ cita.motivo }}</span>
-            {% elif "contencion" in motivo %}
-                <span class="badge" style="background:#287c8e;">{{ cita.motivo }}</span>
-            {% elif "placa-nmr" in motivo %}
-                <span class="badge" style="background:#8e6bbe;">{{ cita.motivo }}</span>
-            {% elif "control" in motivo %}
-                <span class="badge" style="background:#607d8b;">{{ cita.motivo }}</span>
-            {% elif "corona" in motivo %}
-                <span class="badge" style="background:#a66a00;">{{ cita.motivo }}</span>
-            {% elif "puente-fijo" in motivo %}
-                <span class="badge" style="background:#4f46e5;">{{ cita.motivo }}</span>
-            {% elif "ajuste" in motivo and "limpieza" in motivo %}
-                <span class="badge" style="background:#00BFA5;">{{ cita.motivo }}</span>
-            {% elif "retiro" in motivo and "bracket" in motivo %}
-                <span class="badge" style="background:#795548;">{{ cita.motivo }}</span>
-            {% elif "ajuste" in motivo or "ortodoncia" in motivo %}
-                <span class="badge" style="background:#26ABA5;">{{ cita.motivo }}</span>
-            {% elif "limpieza" in motivo %}
-                <span class="badge" style="background:#0dcaf0;">{{ cita.motivo }}</span>
-            {% elif "resina" in motivo %}
-                <span class="badge" style="background:#ffc107; color:#000;">{{ cita.motivo }}</span>
-            {% elif "nueva" in motivo %}
-                <span class="badge" style="background:#0d6efd;">{{ cita.motivo }}</span>
-            {% elif "endo" in motivo %}
-                <span class="badge" style="background:#6f42c1;">{{ cita.motivo }}</span>
-            {% elif "extra" in motivo %}
-                <span class="badge" style="background:#dc3545;">{{ cita.motivo }}</span>
-            {% elif "protes" in motivo %}
-                <span class="badge" style="background:#f11985;">{{ cita.motivo }}</span>
-            {% elif "urg" in motivo %}
-                <span class="badge" style="background:#fd7e14;">{{ cita.motivo }}</span>
-            {% elif "despeg" in motivo %}
-                <span class="badge" style="background:#ff6b6b;">{{ cita.motivo }}</span>
-            {% elif "blanqueamiento" in motivo %}
-                <span class="badge" style="background:#c8b6e2; color:#000;">{{ cita.motivo }}</span>
-            {% else %}
-                <span class="badge bg-secondary">{{ cita.motivo }}</span>
-            {% endif %}
-        {% endwith %}
+        {% include "core/_procedure_badge.html" with procedimiento=cita.motivo only %}
     {% endfor %}
 </div>
 
