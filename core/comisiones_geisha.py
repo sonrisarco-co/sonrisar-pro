@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Sum, Count
+from django.db.models import Sum, Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -30,7 +30,7 @@ def responsable(view):
     return wrapped
 
 
-def fondos(citas):
+def fondos(citas, con_detalle=False):
     # No recurrir al booleano pagado ni a valores locales si Cobros no responde.
     from .views import _obtener_pagos_cobros_citas_bulk
     resultado = {}
@@ -45,10 +45,101 @@ def fondos(citas):
                 valor = Decimal(respuesta[pk]["total_pagado"])
                 if not valor.is_finite():
                     raise ValueError
-                resultado[pk] = max(valor, CERO)
+                resultado[pk] = (max(valor, CERO), respuesta[pk]) if con_detalle else max(valor, CERO)
             except (KeyError, InvalidOperation, ValueError, TypeError):
                 raise ValidationError("Cobros devolvió información incompleta. Volvé a intentar.")
     return resultado
+
+
+def lineas_de_cita(cita):
+    return list(cita.desglose_tratamientos.select_related("odontologo", "procedimiento").all())
+
+
+def es_tratamiento_geisha(registro, lineas):
+    if lineas:
+        return any(d.clave_geisha == registro.clave and d.odontologo.codigo == "geisha" for d in lineas)
+    return registro.cita.odontologo.codigo == "geisha"
+
+
+def fondos_desglosados(linea, cita, lineas, total_neto, resumen, asignaciones_fuente):
+    """Solo atribuir el pago a una línea si el total cubre todo el turno,
+    o si existe un pago explícito para esa línea. Reservar fondos previos.
+    Una devolución sin identificación reduce conservadoramente lo asignable.
+    """
+    total_cita = sum((d.importe for d in lineas), CERO)
+    if total_cita != cita.monto_total:
+        return CERO
+    propios = {d.clave_geisha: d.importe for d in lineas if d.odontologo.codigo == "geisha"}
+    reservas_ajenas = CERO
+    for asignacion in asignaciones_fuente:
+        tratamiento = asignacion.tratamiento
+        if tratamiento.cita_id != cita.pk or tratamiento.clave not in propios:
+            reservas_ajenas += asignacion.monto
+        elif asignacion.monto > propios[tratamiento.clave]:
+            reservas_ajenas += asignacion.monto - propios[tratamiento.clave]
+    try:
+        pagos = resumen.get("pagos", [])
+        # Compatibilidad con resúmenes históricos sin detalle.
+        if not pagos:
+            return linea.importe if total_neto >= total_cita + reservas_ajenas else CERO
+        bruto = sum((Decimal(p["monto"]) for p in pagos), CERO)
+        if not bruto.is_finite() or bruto < total_neto:
+            return CERO
+        etiquetas = {d.pk: CERO for d in lineas}
+        sin_etiqueta = CERO
+        por_pago = {}
+        for pago in pagos:
+            monto = Decimal(pago["monto"])
+            if not monto.is_finite() or monto < 0:
+                return CERO
+            id_linea = pago.get("tratamiento_cita_id")
+            # Tag desconocido o de otro paciente: no se considera dinero libre.
+            if not id_linea:
+                sin_etiqueta += monto
+                por_pago[str(pago.get("id"))] = (None, monto)
+            elif (str(pago.get("patient_id")) == str(cita.paciente_id)
+                  and str(pago.get("appointment_id")) == str(cita.pk)
+                  and str(id_linea).isdigit() and int(id_linea) in etiquetas):
+                id_linea = int(id_linea)
+                etiquetas[id_linea] += monto
+                por_pago[str(pago.get("id"))] = (id_linea, monto)
+        # Descontar primero devoluciones que se pueden identificar. Las que no
+        # se pueden identificar se descuentan conservadoramente de cada bolsa.
+        devuelto = bruto - total_neto
+        for devolucion in resumen.get("devoluciones", []):
+            if not devolucion.get("afecta_saldo_odontologico"):
+                continue
+            origen = por_pago.get(str(devolucion.get("pago_original_id")))
+            monto = Decimal(devolucion["monto"])
+            if not origen or monto < 0 or monto > origen[1] or monto > devuelto:
+                continue
+            id_linea, restante = origen
+            por_pago[str(devolucion.get("pago_original_id"))] = (id_linea, restante - monto)
+            if id_linea is None:
+                sin_etiqueta -= monto
+            else:
+                etiquetas[id_linea] -= monto
+            devuelto -= monto
+        sin_etiqueta = max(sin_etiqueta - devuelto, CERO)
+        etiquetas = {pk: max(monto - devuelto, CERO) for pk, monto in etiquetas.items()}
+        # Nunca reaplicar un importe explícitamente destinado a otra línea,
+        # incluso si es un pago superior a su precio.
+        faltante_total = sum((max(d.importe - etiquetas[d.pk], CERO) for d in lineas), CERO)
+        if total_neto >= total_cita + reservas_ajenas and sin_etiqueta >= faltante_total + reservas_ajenas:
+            return linea.importe
+        claves_linea = {d.clave_geisha: d.pk for d in lineas if d.odontologo.codigo == "geisha"}
+        # Los fondos de otras líneas ya liquidadas pueden estar identificados.
+        # Solo descontar de lo libre las reservas no cubiertas por esos pagos.
+        comprometido = reservas_ajenas
+        for a in asignaciones_fuente:
+            t = a.tratamiento
+            if t.cita_id == cita.pk and t.clave in claves_linea:
+                if t.clave != linea.clave_geisha:
+                    comprometido += max(min(a.monto, propios[t.clave]) - etiquetas[claves_linea[t.clave]], CERO)
+        comprometido = max(comprometido - sin_etiqueta, CERO)
+        return min(linea.importe, max(min(etiquetas[linea.pk], total_neto) - comprometido, CERO))
+    except (InvalidOperation, ValueError, TypeError, KeyError):
+        return CERO
 
 
 def evaluar(registros):
@@ -57,33 +148,52 @@ def evaluar(registros):
     # One treatment per appointment has an unambiguous price and payment source.
     cantidades = dict(TratamientoGeisha.objects.filter(cita_id__in=[r.cita_id for r in registros])
                      .values("cita_id").annotate(total=Count("pk")).values_list("cita_id", "total"))
+    lineas = {}
+    for r in registros:
+        if r.cita_id not in lineas:
+            lineas[r.cita_id] = lineas_de_cita(r.cita)
+    detalle = {r.pk: next((d for d in lineas[r.cita_id] if d.clave_geisha == r.clave and d.odontologo.codigo == "geisha"), None) for r in registros}
     con_asignaciones = {a.tratamiento_id for a in asignaciones}
-    automaticos = {r.pk for r in registros if cantidades[r.cita_id] == 1
+    automaticos = {r.pk for r in registros if (detalle[r.pk] or
+                  (not lineas[r.cita_id] and cantidades[r.cita_id] == 1))
                   and r.pk not in con_asignaciones
                   and not DetalleLiquidacionGeisha.objects.filter(tratamiento=r).exists()}
     citas = {a.cita_id for a in asignaciones} | {r.cita_id for r in registros if r.pk in automaticos}
     totales = dict(CobroTratamientoGeisha.objects.filter(cita_id__in=citas)
                    .values("cita_id").annotate(total=Sum("monto")).values_list("cita_id", "total"))
+    asignaciones_fuente = {}
+    for a in CobroTratamientoGeisha.objects.filter(cita_id__in=citas).select_related("tratamiento"):
+        asignaciones_fuente.setdefault(a.cita_id, []).append(a)
     error = ""
     try:
-        disponibles = fondos(citas)
+        resumenes = fondos(citas, con_detalle=True)
+        disponibles = {pk: par[0] for pk, par in resumenes.items()}
     except ValidationError as exc:
         disponibles = {}
+        resumenes = {}
         error = exc.messages[0]
     por_tratamiento = {}
     for asignacion in asignaciones:
         por_tratamiento.setdefault(asignacion.tratamiento_id, []).append(asignacion)
     for registro in registros:
         registro.automatico = registro.pk in automaticos
-        registro.requiere_desglose = cantidades[registro.cita_id] > 1
+        registro.desglosado = detalle[registro.pk] is not None
+        registro.requiere_desglose = not registro.desglosado and cantidades[registro.cita_id] > 1
         registro.importe_automatico = False
-        if cantidades[registro.cita_id] == 1 and registro.importe is None:
+        if registro.desglosado:
+            registro.importe = detalle[registro.pk].importe
+        elif not lineas[registro.cita_id] and cantidades[registro.cita_id] == 1 and registro.importe is None:
             registro.importe = registro.cita.monto_total or CERO
             registro.importe_automatico = True
         registro.asignaciones = por_tratamiento.get(registro.pk, [])
         if registro.automatico and registro.importe and registro.importe > 0:
             libre = max(disponibles.get(registro.cita_id, CERO) - totales.get(registro.cita_id, CERO), CERO)
-            monto = min(registro.importe, libre)
+            if registro.desglosado:
+                monto = fondos_desglosados(detalle[registro.pk], registro.cita, lineas[registro.cita_id],
+                    disponibles.get(registro.cita_id, CERO), resumenes.get(registro.cita_id, (CERO, {}))[1],
+                    asignaciones_fuente.get(registro.cita_id, []))
+            else:
+                monto = min(registro.importe, libre)
             if monto:
                 registro.asignaciones = [SimpleNamespace(cita_id=registro.cita_id, cita=registro.cita, monto=monto)]
         registro.cobrado = sum((a.monto for a in registro.asignaciones), CERO)
@@ -96,11 +206,21 @@ def evaluar(registros):
                 registro.alerta = "Cobro sin verificar"
             elif totales.get(a.cita_id, CERO) > disponibles[a.cita_id]:
                 registro.alerta = "Revisar cobros: el importe asignado supera lo cobrado actualmente"
+        if registro.desglosado and registro.cita_id in resumenes and not registro.automatico:
+            propios = [a for a in registro.asignaciones if a.cita_id == registro.cita_id]
+            resumen = resumenes[registro.cita_id][1]
+            if propios and any(p.get("tratamiento_cita_id") for p in resumen.get("pagos", [])):
+                reservas = [a for a in asignaciones_fuente.get(registro.cita_id, [])
+                            if a.tratamiento_id != registro.pk]
+                cubierto = fondos_desglosados(detalle[registro.pk], registro.cita, lineas[registro.cita_id],
+                    disponibles[registro.cita_id], resumen, reservas)
+                if cubierto < sum((a.monto for a in propios), CERO):
+                    registro.alerta = "Revisar cobros: el importe identificado para el tratamiento ya no cubre la asignación"
         registro.liquidado = DetalleLiquidacionGeisha.objects.filter(tratamiento=registro).exists()
         registro.disponible = bool(not registro.liquidado and not registro.alerta
             and registro.importe and registro.importe > 0 and registro.cobrado == registro.importe
             and registro.estado == "terminado" and registro.cita.estado == "asistio"
-            and registro.cita.odontologo.codigo == "geisha")
+            and es_tratamiento_geisha(registro, lineas[registro.cita_id]))
         if registro.liquidado:
             registro.situacion = "Pagada"
         elif registro.alerta:
@@ -147,7 +267,8 @@ class LiquidacionForm(forms.Form):
 @responsable
 def comisiones(request):
     registros = list(TratamientoGeisha.objects.select_related("cita__paciente", "cita__odontologo")
-                     .filter(cita__odontologo__codigo="geisha"))
+                     .filter(Q(cita__desglose_tratamientos__odontologo__codigo="geisha") |
+                             Q(cita__desglose_tratamientos__isnull=True, cita__odontologo__codigo="geisha")).distinct())
     error = evaluar(registros)
     estado = request.GET.get("situacion", "")
     q = request.GET.get("q", "").strip().casefold()
@@ -182,6 +303,8 @@ def detalle(request, id):
             return redirect("comision_geisha_detalle", id=id)
         try:
             if request.POST.get("accion") == "importe":
+                if registro.desglosado:
+                    raise ValidationError("El importe de este tratamiento se modifica desde Editar cita.")
                 importe_form = ImporteForm(request.POST)
                 if importe_form.is_valid():
                     importe = importe_form.cleaned_data["importe"]
@@ -204,8 +327,23 @@ def detalle(request, id):
                     en_tratamiento = registro.cobros_asignados.exclude(cita=cita).aggregate(total=Sum("monto"))["total"] or CERO
                     if monto and (not registro.importe or en_tratamiento + monto > registro.importe):
                         raise ValidationError("Definí el importe final. Lo asignado no puede superar ese importe.")
-                    if monto and otros + monto > fondos([cita.pk])[cita.pk]:
-                        raise ValidationError("No hay suficiente dinero cobrado disponible en esa cita. Revisá los pagos y las asignaciones a otros tratamientos.")
+                    if monto:
+                        neto, resumen = fondos([cita.pk], con_detalle=True)[cita.pk]
+                        # Un pago identificado para otro procedimiento no puede
+                        # convertirse manualmente en comisión de este tratamiento.
+                        linea_propia = next((d for d in lineas_de_cita(cita)
+                            if cita.pk == registro.cita_id and d.clave_geisha == registro.clave
+                            and d.odontologo.codigo == "geisha"), None)
+                        try:
+                            reservas = sum((Decimal(p["monto"]) for p in resumen.get("pagos", [])
+                                if p.get("tratamiento_cita_id") and (not linea_propia or
+                                    str(p.get("tratamiento_cita_id")) != str(linea_propia.pk) or
+                                    str(p.get("patient_id")) != str(cita.paciente_id) or
+                                    str(p.get("appointment_id")) != str(cita.pk))), CERO)
+                        except (InvalidOperation, KeyError, TypeError, ValueError):
+                            raise ValidationError("No se pudo verificar el destino del pago.")
+                        if not reservas.is_finite() or otros + monto > max(neto - reservas, CERO):
+                            raise ValidationError("No hay suficiente dinero cobrado disponible en esa cita. Revisá los pagos y las asignaciones a otros tratamientos.")
                     if monto:
                         CobroTratamientoGeisha.objects.update_or_create(tratamiento=registro, cita=cita, defaults={"monto": monto})
                     else:

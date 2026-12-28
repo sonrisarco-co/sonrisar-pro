@@ -180,7 +180,7 @@
                             <tr>
                                 <td>{{ cita.fecha|date:"d/m/Y" }}</td>
                                 <td>{{ cita.hora|time:"H:i" }}</td>
-                                <td>{{ cita.paciente.apellido }}, {{ cita.paciente.nombre }}<br><small>{{ cita.odontologo }}</small></td>
+                                <td>{{ cita.paciente.apellido }}, {{ cita.paciente.nombre }}<br><small>{{ cita.profesionales_nombres }}</small></td>
                                 <td>
                                     <div>{{ cita.motivo|motivo_actual }}</div>
                                     <small class="text-muted">
@@ -332,7 +332,9 @@
                                                                         </span>
                                                                     {% endif %}
                                                                 </strong>
-                                                                {% if cita.procedimientos %}
+                                                                {% if cita.desglose %}
+                                                                    <small>{% for linea in cita.desglose %}{{ linea.procedimiento.nombre }} · {{ linea.odontologo.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>
+                                                                {% elif cita.procedimientos %}
                                                                     <small>
                                                                         {% for procedimiento in cita.procedimientos %}
                                                                             {{ procedimiento|motivo_actual }}{% if not forloop.last %}, {% endif %}

@@ -91,7 +91,7 @@
             </div>
 
             <div class="col-md-6 mb-3">
-                <label for="id_odontologo">Odontólogo</label>
+                <label for="id_odontologo">Odontólogo principal</label>
                 {{ form.odontologo }}
                 <div class="text-danger small">{{ form.odontologo.errors }}</div>
                 <small class="text-muted">Sillón compartido: los turnos no pueden superponerse.</small>
@@ -126,6 +126,26 @@
                         {{ form.procedimientos.errors }}
                     </div>
                 {% endif %}
+            </div>
+
+            <div class="col-md-12 mb-3" data-desglose-cita>
+                <div class="form-check mb-2">
+                    {{ form.desglosar_tratamientos }}
+                    <label for="{{ form.desglosar_tratamientos.id_for_label }}">Asignar profesionales e importes por tratamiento</label>
+                </div>
+                <small class="text-muted">Activá esta opción cuando participen varios odontólogos o necesites distribuir el importe. El turno conserva su duración.</small>
+                <div class="mt-2" data-desglose-lista {% if not form.desglosar_tratamientos.value %}hidden{% endif %}>
+                    {% for fila in form.desglose_filas %}
+                    <div class="border rounded p-2 mb-2" data-fila-procedimiento="{{ fila.id }}" data-guardado="{{ fila.guardado|yesno:'1,0' }}" {% if not form.is_bound and not fila.guardado %}hidden{% endif %}>
+                        <div class="fw-semibold mb-2" style="color:#107c76;">{{ fila.nombre }}</div>
+                        <div class="row g-2">
+                            <div class="col-7"><label for="{{ fila.profesional.id_for_label }}" class="small">Odontólogo</label>{{ fila.profesional }}<div class="text-danger small">{{ fila.profesional.errors }}</div></div>
+                            <div class="col-5"><label for="{{ fila.importe.id_for_label }}" class="small">Importe ($)</label>{{ fila.importe }}<div class="text-danger small">{{ fila.importe.errors }}</div></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    <small class="text-muted">Cargá 0 para los tratamientos sin costo. El total se calcula automáticamente.</small>
+                </div>
             </div>
 
             <div class="col-md-12 mb-3">
@@ -469,4 +489,56 @@ document.addEventListener("DOMContentLoaded", function () {
     duracion?.addEventListener("change", actualizarDuracion);
     actualizarDuracion();
 });
+</script>
+
+<script>
+(function () {
+    const root = document.querySelector("[data-desglose-cita]");
+    if (!root || root.dataset.initialized) return;
+    root.dataset.initialized = "1";
+    const form = root.closest("form");
+    const habilitar = form.querySelector("[name=desglosar_tratamientos]");
+    const principal = form.querySelector("[name=odontologo]");
+    const monto = form.querySelector("[name=monto_total]");
+    const filas = Array.from(root.querySelectorAll("[data-fila-procedimiento]"));
+    const seleccion = () => new Set(Array.from(form.querySelectorAll("[name=procedimientos]:checked")).map(e => e.value));
+    let montoAnterior = monto.value;
+    for (const fila of filas) {
+        const profesional = fila.querySelector("[data-profesional]");
+        profesional.addEventListener("change", () => fila.dataset.guardado = "1");
+        if (!profesional.value) profesional.value = principal.value;
+    }
+    function actualizar() {
+        const elegidos = seleccion();
+        let totalCentavos = 0;
+        root.querySelector("[data-desglose-lista]").hidden = !habilitar.checked;
+        for (const fila of filas) {
+            const activa = habilitar.checked && elegidos.has(fila.dataset.filaProcedimiento);
+            fila.hidden = !activa;
+            const profesional = fila.querySelector("[data-profesional]");
+            const importe = fila.querySelector("[data-importe]");
+            profesional.disabled = importe.disabled = !activa;
+            if (activa) {
+                if (fila.dataset.guardado !== "1" && !profesional.value) profesional.value = principal.value;
+                totalCentavos += Math.round((Number(importe.value) || 0) * 100);
+            }
+        }
+        monto.readOnly = habilitar.checked;
+        if (habilitar.checked) monto.value = (totalCentavos / 100).toFixed(2);
+    }
+    habilitar.addEventListener("change", () => {
+        if (habilitar.checked) montoAnterior = monto.value;
+        else monto.value = montoAnterior;
+        actualizar();
+    });
+    principal.addEventListener("change", () => {
+        for (const fila of filas) {
+            if (fila.dataset.guardado !== "1") fila.querySelector("[data-profesional]").value = principal.value;
+        }
+        actualizar();
+    });
+    form.addEventListener("change", actualizar);
+    root.addEventListener("input", actualizar);
+    actualizar();
+})();
 </script>

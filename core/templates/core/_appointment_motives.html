@@ -1,3 +1,20 @@
+{% if cita.desglose %}
+<div class="d-flex flex-column gap-1">
+    {% for linea in cita.desglose %}
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="badge" style="background:#26ABA5;">{{ linea.procedimiento.nombre }}</span>
+        <small class="text-muted">{{ linea.odontologo.nombre }}</small>
+        <small class="fw-semibold">$ {{ linea.importe|floatformat:2 }}</small>
+        {% if linea.cobrado_identificado > 0 %}
+        <small class="text-success">Cobrado $ {{ linea.cobrado_identificado|floatformat:2 }}</small>
+        {% endif %}
+        {% if linea.pendiente_identificado > 0 and cita.debe > 0 and cita.estado_slug != "cancelado" and cita.estado_slug != "no_asistio" and cita.estado_slug != "sin_respuesta" %}
+        <a class="btn btn-sm btn-outline-primary py-0" href="{% url 'cobros_nuevo_desde_cita' cita.id %}?tratamiento={{ linea.pk }}&amp;next={{ request.get_full_path|urlencode }}%23cita-{{ cita.id }}">Cobrar tratamiento</a>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% else %}
 <div class="d-flex align-items-center flex-wrap" style="gap:6px;">
     {% for procedimiento in cita.procedimientos %}
         {% with motivo=procedimiento|lower|slugify %}
@@ -97,3 +114,5 @@
         {% endwith %}
     {% endfor %}
 </div>
+
+{% endif %}

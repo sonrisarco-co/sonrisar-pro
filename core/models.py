@@ -117,6 +117,20 @@ class Appointment(models.Model):
         return (datetime.combine(self.fecha, self.hora)
                 + timedelta(minutes=self.duracion)).time()
 
+    @property
+    def profesionales_nombres(self):
+        desglose = list(self.desglose_tratamientos.all())
+        if not desglose:
+            return str(self.odontologo)
+        profesionales = {d.odontologo_id: d.odontologo.nombre for d in desglose}
+        # Principal primero si también atiende algún procedimiento.
+        return " · ".join(profesionales[k] for k in sorted(
+            profesionales, key=lambda k: (k != self.odontologo_id, k)))
+
+    def incluye_odontologo(self, pk):
+        desglose = list(self.desglose_tratamientos.all())
+        return any(str(d.odontologo_id) == str(pk) for d in desglose) if desglose else str(self.odontologo_id) == str(pk)
+
     def clean(self):
         super().clean()
         from .scheduling import validar_reserva
@@ -124,6 +138,25 @@ class Appointment(models.Model):
 
     def __str__(self):
         return f"{self.paciente} - {self.fecha} {self.hora}"
+
+
+class AppointmentTreatment(models.Model):
+    """Desglose opcional. Las citas históricas sin filas conservan su lógica."""
+    cita = models.ForeignKey(Appointment, on_delete=models.CASCADE, related_name="desglose_tratamientos")
+    procedimiento = models.ForeignKey(Procedure, on_delete=models.PROTECT)
+    odontologo = models.ForeignKey(Odontologo, on_delete=models.PROTECT)
+    importe = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        ordering = ["procedimiento__nombre", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["cita", "procedimiento"], name="cita_procedimiento_desglose_unico"),
+            models.CheckConstraint(condition=models.Q(importe__gte=0), name="cita_procedimiento_importe_no_negativo"),
+        ]
+
+    @property
+    def clave_geisha(self):
+        return f"procedimiento:{self.procedimiento_id}"
 
 
 # 🚫 BLOQUEO DE DÍAS

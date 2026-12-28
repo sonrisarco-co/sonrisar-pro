@@ -1,3 +1,5 @@
+from decimal import Decimal
+from django.db import transaction
 from django.db.models import Q
 import json
 
@@ -6,6 +8,8 @@ from django.utils import timezone
 from .models import (
     Patient,
     Appointment,
+    AppointmentTreatment,
+    TratamientoGeisha,
     Budget,
     Payment,
     Prosthesis,
@@ -120,6 +124,8 @@ class AppointmentForm(forms.ModelForm):
         })
     )
 
+    desglosar_tratamientos = forms.BooleanField(required=False, label="Asignar profesionales e importes por tratamiento")
+
     class Meta:
         model = Appointment
         fields = [
@@ -213,6 +219,40 @@ class AppointmentForm(forms.ModelForm):
         self.fields["fecha"].input_formats = ["%Y-%m-%d"]
         self.fields["hora"].input_formats = ["%H:%M", "%H:%M:%S"]
 
+        self.desglose_anterior = {
+            d.procedimiento_id: d for d in self.instance.desglose_tratamientos.select_related("odontologo")
+        } if self.instance.pk else {}
+        if self.desglose_anterior:
+            self.initial["desglosar_tratamientos"] = True
+            disponibles = Odontologo.objects.filter(
+                Q(activo=True) | Q(pk=self.instance.odontologo_id) |
+                Q(pk__in=[d.odontologo_id for d in self.desglose_anterior.values()])
+            )
+        self.desglose_filas = []
+        principal = self.initial.get("odontologo", self.instance.odontologo_id)
+        for procedimiento in self.fields["procedimientos"].queryset:
+            profesional = f"profesional_{procedimiento.pk}"
+            importe = f"importe_{procedimiento.pk}"
+            anterior = self.desglose_anterior.get(procedimiento.pk)
+            self.fields[profesional] = forms.ModelChoiceField(
+                queryset=disponibles, required=False, empty_label=None,
+                initial=anterior.odontologo_id if anterior else principal,
+                widget=forms.Select(attrs={"class": "form-select form-select-sm", "data-profesional": ""}),
+                label=f"Profesional de {procedimiento.nombre}",
+            )
+            self.fields[importe] = forms.DecimalField(
+                required=False, min_value=0, max_digits=10, decimal_places=2,
+                initial=anterior.importe if anterior else None,
+                widget=forms.NumberInput(attrs={"class": "form-control form-control-sm", "step": "0.01", "min": "0", "data-importe": ""}),
+                label=f"Importe de {procedimiento.nombre}",
+            )
+            self.desglose_filas.append({
+                "id": procedimiento.pk, "nombre": procedimiento.nombre,
+                "profesional": self[profesional], "importe": self[importe],
+                "guardado": bool(anterior),
+            })
+
+
     def clean(self):
         cleaned_data = super().clean()
         cleaned_data["deuda_categoria"] = (
@@ -225,7 +265,73 @@ class AppointmentForm(forms.ModelForm):
         if motivos_seleccionados:
             cleaned_data["motivo"] = motivos_seleccionados[0].nombre
 
+        self.desglose_nuevo = {}
+        if cleaned_data.get("desglosar_tratamientos") and motivos_seleccionados:
+            for procedimiento in motivos_seleccionados:
+                pk = procedimiento.pk
+                profesional = cleaned_data.get(f"profesional_{pk}")
+                importe = cleaned_data.get(f"importe_{pk}")
+                if profesional is None:
+                    self.add_error(f"profesional_{pk}", "Seleccioná un profesional.")
+                if importe is None:
+                    self.add_error(f"importe_{pk}", "Ingresá el importe (0 si no tiene costo).")
+                if profesional is not None and importe is not None:
+                    self.desglose_nuevo[pk] = (profesional, importe)
+            if len(self.desglose_nuevo) == len(motivos_seleccionados):
+                total = sum((i for _, i in self.desglose_nuevo.values()), Decimal("0"))
+                if total > Decimal("99999999.99"):
+                    self.add_error("monto_total", "El total supera el máximo permitido.")
+                else:
+                    cleaned_data["monto_total"] = total
+
+        if self.desglose_anterior and motivos_seleccionados is not None:
+            cambiadas = {d.pk for pk, d in self.desglose_anterior.items()
+                         if pk not in self.desglose_nuevo or
+                         self.desglose_nuevo[pk][0].pk != d.odontologo_id}
+            if cambiadas:
+                from .views import _obtener_pagos_cobros_citas_bulk
+                resumen = _obtener_pagos_cobros_citas_bulk([self.instance.pk])
+                if resumen is None or self.instance.pk not in resumen:
+                    self.add_error(None, "No se pudo verificar Cobros. Volvé a intentar antes de reasignar tratamientos.")
+                elif any(str(p.get("tratamiento_cita_id")) in {str(pk) for pk in cambiadas}
+                         for p in resumen[self.instance.pk].get("pagos", [])):
+                    self.add_error(None, "Un tratamiento tiene pagos individuales registrados. Revisá esos cobros antes de quitarlo o reasignarlo.")
+
+        # Nunca reasignar ni alterar automáticamente una comisión/asignación registrada.
+        if self.instance.pk and motivos_seleccionados is not None:
+            principal = cleaned_data.get("odontologo")
+            claves = {f"procedimiento:{pk}": importe for pk, (profesional, importe)
+                      in self.desglose_nuevo.items() if profesional.codigo == "geisha"}
+            if not cleaned_data.get("desglosar_tratamientos") and principal and principal.codigo == "geisha":
+                claves = {f"procedimiento:{p.pk}": None for p in motivos_seleccionados}
+            registros = TratamientoGeisha.objects.filter(cita=self.instance).filter(
+                Q(cobros_asignados__isnull=False) | Q(comision_pagada__isnull=False)
+            ).distinct()
+            for registro in registros:
+                if (registro.clave not in claves or
+                    (self.desglose_nuevo and claves[registro.clave] != registro.importe) or
+                    (self.desglose_anterior and not self.desglose_nuevo) or
+                    (cleaned_data.get("paciente") and cleaned_data["paciente"].pk != self.instance.paciente_id)):
+                    self.add_error(None, "Hay un tratamiento de Geisha con cobros asignados o comisión pagada. No se puede modificar su profesional, paciente ni importe.")
+                    break
         return cleaned_data
+
+    @transaction.atomic
+    def save(self, commit=True):
+        self.instance._omitir_sincronizacion_tratamientos = True
+        return super().save(commit=commit)
+
+    def _save_m2m(self):
+        super()._save_m2m()
+        filas = AppointmentTreatment.objects.filter(cita=self.instance)
+        filas.exclude(procedimiento_id__in=self.desglose_nuevo).delete()
+        for pk, (profesional, importe) in self.desglose_nuevo.items():
+            filas.update_or_create(cita=self.instance, procedimiento_id=pk,
+                                   defaults={"odontologo": profesional, "importe": importe})
+        self.instance._omitir_sincronizacion_tratamientos = False
+        from .tratamientos import sincronizar_tratamientos
+        sincronizar_tratamientos(self.instance.pk)
+
 
 
 

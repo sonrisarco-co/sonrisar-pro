@@ -32,7 +32,10 @@ class FiltrosTratamientos(forms.Form):
 
 
 def atenciones_geisha():
-    return TratamientoGeisha.objects.filter(cita__odontologo__codigo="geisha", cita__estado="asistio")
+    return TratamientoGeisha.objects.filter(cita__estado="asistio").filter(
+        Q(cita__desglose_tratamientos__odontologo__codigo="geisha") |
+        Q(cita__desglose_tratamientos__isnull=True, cita__odontologo__codigo="geisha")
+    ).distinct()
 
 
 @login_required
@@ -73,7 +76,7 @@ def tratamientos_geisha(request):
 @require_POST
 @transaction.atomic
 def tratamiento_geisha_estado(request, id):
-    registro = get_object_or_404(atenciones_geisha().select_for_update(of=("self",)), pk=id)
+    registro = get_object_or_404(TratamientoGeisha.objects.filter(pk__in=atenciones_geisha().values("pk")).select_for_update(of=("self",)), pk=id)
     estado = request.POST.get("estado")
     if estado not in dict(TratamientoGeisha.ESTADOS):
         messages.error(request, "Seleccioná un estado válido.")

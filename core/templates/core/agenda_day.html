@@ -429,12 +429,14 @@
                                                 {% endif %}
                                             {% endif %}
 
+                                            {% if not cita.desglose %}
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-dark js-editar-monto"
                                                     data-url="{% url 'appointment_update_amount' cita.id %}"
                                                     data-monto="{{ cita.monto_total|floatformat:2 }}">
                                                 Monto
                                             </button>
+                                            {% endif %}
 
                                             <a href="{% url 'appointment_edit' cita.id %}?next={{ request.get_full_path|urlencode }}&amp;volver_hora={{ h.hora|time:'H:i'|urlencode }}"
                                                class="btn btn-sm btn-primary ms-2 js-editar-cita-agenda">
@@ -706,12 +708,14 @@
                                                 {% endif %}
                                             {% endif %}
 
+                                            {% if not cita.desglose %}
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-dark js-editar-monto"
                                                     data-url="{% url 'appointment_update_amount' cita.id %}"
                                                     data-monto="{{ cita.monto_total|floatformat:2 }}">
                                                 Monto
                                             </button>
+                                            {% endif %}
 
                                             <a href="{% url 'appointment_edit' cita.id %}?next={{ request.get_full_path|urlencode }}&amp;volver_hora={{ h.hora|time:'H:i'|urlencode }}"
                                                class="btn btn-sm btn-primary ms-2 js-editar-cita-agenda">

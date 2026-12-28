@@ -625,7 +625,9 @@ def _calendar_saved_appointment_url(next_url, cita):
     params["fecha"] = cita.fecha.isoformat()
     params["mini_fecha"] = cita.fecha.isoformat()
     if params.get("odontologo"):
-        params["odontologo"] = str(cita.odontologo_id)
+        if not cita.incluye_odontologo(params["odontologo"]):
+            ids = [d.odontologo_id for d in cita.desglose_tratamientos.all()]
+            params["odontologo"] = str(ids[0] if ids else cita.odontologo_id)
     # A previous patient search may hide the saved appointment.
     params.pop("q", None)
     return f"{target.path}?{urlencode(params)}#cita-{cita.pk}"
@@ -783,7 +785,7 @@ def appointment_new(request):
 
 @transaction.atomic
 def appointment_edit(request, id):
-    cita = get_object_or_404(Appointment, id=id)
+    cita = get_object_or_404(Appointment.objects.select_for_update(), id=id)
 
     next_url = request.GET.get("next") or request.POST.get("next")
     if not next_url:
@@ -898,8 +900,11 @@ def appointment_no_show(request, id):
 
 
 @require_POST
+@transaction.atomic
 def appointment_update_amount(request, id):
-    cita = get_object_or_404(Appointment, id=id)
+    cita = get_object_or_404(Appointment.objects.select_for_update(), id=id)
+    if cita.desglose_tratamientos.exists():
+        return JsonResponse({"success": False, "error": "Editá la cita para actualizar los importes de cada tratamiento."}, status=400)
     monto_texto = (request.POST.get("monto_total") or "").strip()
     monto_texto = monto_texto.replace("$", "").replace(" ", "")
 
@@ -3247,6 +3252,7 @@ def _obtener_pagos_cobros_citas_bulk(appointment_ids, base_url=None):
                 "total_pagado": str(item.get("total_pagado", "0")),
                 "tipo_pago": item.get("tipo_pago", "pagado"),
                 "pagos": item.get("pagos", []),
+                "devoluciones": item.get("devoluciones", []),
                 "error": None,
             }
 
@@ -3427,6 +3433,7 @@ def _obtener_contexto_financiero_citas(citas_dia, fecha):
 
             contextos[cita.id] = {
                 "pago_cita": pago_cita,
+                "detalle_pago_cita": pago_info,
                 "tiene_pago_cita": tiene_pago_cita,
                 "tipo_pago": pago_info.get("tipo_pago", "pagado"),
                 "ultimo_pago_id": ultimo_pago_id,
@@ -3519,13 +3526,22 @@ def _armar_cita_agenda_rapida(cita, contextos_financieros):
         if ci_paciente:
             recibo_url += "?" + urlencode({"ci": ci_paciente})
 
+    desglose = list(cita.desglose_tratamientos.all())
+    if desglose:
+        from .comisiones_geisha import fondos_desglosados
+        for linea in desglose:
+            linea.cobrado_identificado = fondos_desglosados(
+                linea, cita, desglose, pago_cita, contexto_financiero.get("detalle_pago_cita", {}), [])
+            linea.pendiente_identificado = max(linea.importe - linea.cobrado_identificado, Decimal("0"))
+
     return {
         "id": cita.id,
         "patient_id": cita.paciente.id,
         "hora_real": cita.hora,
         "hora_fin": cita.hora_fin,
         "duracion": cita.duracion,
-        "odontologo": str(getattr(cita, "odontologo", "Rodrigo")),
+        "odontologo": cita.profesionales_nombres,
+        "desglose": desglose,
         "paciente": f"{cita.paciente.apellido}, {cita.paciente.nombre}",
         "es_primera_vez": cita.id == getattr(cita, "primera_cita_id", None),
         "edad": edad,
@@ -3655,14 +3671,14 @@ def agenda_day(request, day, month, year):
         Appointment.objects.filter(fecha=fecha)
         .annotate(primera_cita_id=Subquery(primera_cita_paciente))
         .select_related("paciente", "odontologo")
-        .prefetch_related("procedimientos")
+        .prefetch_related("procedimientos", "desglose_tratamientos__odontologo", "desglose_tratamientos__procedimiento")
         .order_by("hora", "id")
     )
 
     citas_canceladas = [c for c in citas if c.estado == "cancelado"
-                        and (not profesional or str(c.odontologo_id) == profesional)]
+                        and (not profesional or c.incluye_odontologo(profesional))]
     citas_sin_respuesta = [c for c in citas if c.estado == "sin_respuesta"
-                           and (not profesional or str(c.odontologo_id) == profesional)]
+                           and (not profesional or c.incluye_odontologo(profesional))]
     citas = [c for c in citas if c.estado not in {"cancelado", "sin_respuesta"}]
 
 
@@ -3840,7 +3856,7 @@ def agenda_day(request, day, month, year):
             continue
 
         if profesional:
-            citas_en_bloque = [c for c in citas_en_bloque if str(c.odontologo_id) == profesional]
+            citas_en_bloque = [c for c in citas_en_bloque if c.incluye_odontologo(profesional)]
         if en_curso and not citas_en_bloque:
             horarios.append({"hora": h, "bloqueado": True,
                              "motivo": "Sillón ocupado por otro odontólogo",
@@ -4063,7 +4079,7 @@ def cobros_agrupado_desde_agenda(request, day, month, year):
             "id": cita.pk,
             "patient_id": cita.paciente_id,
             "paciente": f"{cita.paciente.apellido}, {cita.paciente.nombre}".strip(", "),
-            "concepto": cita.motivo or "Servicio odontológico",
+            "concepto": (", ".join(d.procedimiento.nombre for d in cita.desglose_tratamientos.all()) or cita.motivo or "Servicio odontológico")[:200],
             "monto": str(monto),
             "maximo": str(cita.monto_total),
         })
@@ -4130,14 +4146,47 @@ def cobros_nuevo_desde_cita(request, appointment_id):
 
     confirmar_pago_url = f"{confirmar_pago_url}?{urlencode(confirmar_params)}"
 
+    desglose = list(cita.desglose_tratamientos.select_related("procedimiento", "odontologo"))
     params = {
         "paciente": paciente_nombre,
-        "concepto": cita.motivo or "Consulta odontológica",
+        "concepto": (", ".join(d.procedimiento.nombre for d in desglose) or cita.motivo or "Consulta odontológica")[:200],
         "appointment_id": cita.id,
         "patient_id": cita.paciente.id,
         "fecha_cita": cita.fecha.strftime("%Y-%m-%d"),
         "next": confirmar_pago_url,
     }
+
+    tratamiento_id = request.GET.get("tratamiento", "")
+    if tratamiento_id:
+        linea = next((d for d in desglose if str(d.pk) == tratamiento_id), None)
+        if linea is None or linea.importe <= 0:
+            messages.error(request, "Seleccioná un tratamiento válido de esta cita.")
+            return redirect(next_param or reverse("agenda_pro"))
+        params["concepto"] = f"{linea.procedimiento.nombre} · {linea.odontologo.nombre}"[:200]
+        params["tratamiento_cita_id"] = linea.pk
+        resumen = _obtener_pagos_cobros_citas_bulk([cita.pk])
+        if resumen is None or cita.pk not in resumen:
+            messages.error(request, "No se pudo verificar qué tratamientos están cobrados. Volvé a intentar.")
+            return redirect(next_param or reverse("agenda_pro"))
+        info = resumen[cita.pk]
+        total_neto = max(_decimal_seguro(info.get("total_pagado")), Decimal("0"))
+        from .comisiones_geisha import fondos_desglosados
+        cobrado = fondos_desglosados(linea, cita, desglose, total_neto, info, [])
+        pendiente = max(linea.importe - cobrado, Decimal("0"))
+        if pendiente <= 0:
+            messages.warning(request, "Este tratamiento ya está cubierto por los pagos registrados.")
+            return redirect(next_param or reverse("agenda_pro"))
+        # Si hay un abono general cuyo destino es ambiguo, no sugerir un
+        # importe: recepción debe elegirlo según el saldo real.
+        pagos = info.get("pagos", [])
+        if total_neto == 0 or (pagos and all(p.get("tratamiento_cita_id") for p in pagos)
+                              and not info.get("devoluciones")):
+            params["monto"] = str(pendiente)
+        else:
+            params["monto"] = ""
+            params["aviso_tratamiento"] = "Hay pagos previos en esta cita. Revisá el importe a cobrar."
+    elif desglose:
+        params["concepto"] = ", ".join(d.procedimiento.nombre for d in desglose)[:200]
 
     ci = getattr(cita.paciente, "ci", "")
     if ci:
@@ -5429,14 +5478,16 @@ def agenda_pro(request):
         .exclude(estado__in=["cancelado", "sin_respuesta"])
         .annotate(primera_cita_id=Subquery(primera_cita_paciente))
         .select_related("paciente", "odontologo")
-        .prefetch_related("procedimientos")
+        .prefetch_related("procedimientos", "desglose_tratamientos__odontologo", "desglose_tratamientos__procedimiento")
         .order_by("fecha", "hora")
     )
 
     todas_citas_reservadas = list(citas_semana)
     profesional = _filtro_odontologo(request)["odontologo_seleccionado"]
     if profesional:
-        citas_semana = citas_semana.filter(odontologo_id=profesional)
+        citas_semana = citas_semana.filter(
+            Q(desglose_tratamientos__odontologo_id=profesional) |
+            Q(desglose_tratamientos__isnull=True, odontologo_id=profesional)).distinct()
 
     if q:
         filtro = Q()
@@ -5540,7 +5591,8 @@ def agenda_pro(request):
                         "hora": cita.hora,
                         "hora_fin": cita.hora_fin,
                         "duracion": cita.duracion,
-                        "odontologo": str(cita.odontologo),
+                        "odontologo": cita.profesionales_nombres,
+                        "desglose": list(cita.desglose_tratamientos.all()),
                         "color": color_cita_por_motivo(cita.motivo),
                         "estado": cita.estado,
                         "estado_texto": estado_texto,
@@ -5586,7 +5638,9 @@ def agenda_pro(request):
         resultados_paciente = (
             Appointment.objects
             .filter(filtro)
-            .filter(**({"odontologo_id": profesional} if profesional else {}))
+            .filter((Q(desglose_tratamientos__odontologo_id=profesional) |
+                     Q(desglose_tratamientos__isnull=True, odontologo_id=profesional)) if profesional else Q())
+            .distinct()
             .select_related("paciente", "odontologo")
             .prefetch_related("procedimientos")
             .order_by("-fecha", "-hora")[:80]
@@ -6761,3 +6815,4 @@ def patient_credit_transfer(request, id):
         "paciente": origen, "form": form, "disponible": disponible,
         "destinatario_seleccionado": seleccionado,
     })
+
